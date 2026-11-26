@@ -1,8 +1,10 @@
 package com.entrepanuelo.dance.dto.perfil;
 
+import com.entrepanuelo.dance.entity.enums.GeneroBailarin;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.*;
@@ -33,8 +35,8 @@ public class PerfilRequest {
     @Size(max = 100, message = "Nacionalidad demasiado larga")
     private String nacionalidad;
 
-    @Size(max = 20, message = "Género inválido")
-    private String genero;
+    @NotNull(message = "Selecciona Hombre o Mujer")
+    private GeneroBailarin genero;
 
     @Size(max = 50, message = "Categoría inválida")
     private String categoria;

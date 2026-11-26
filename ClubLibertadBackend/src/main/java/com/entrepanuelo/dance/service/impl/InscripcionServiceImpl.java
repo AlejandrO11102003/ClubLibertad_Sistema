@@ -8,6 +8,7 @@ import com.entrepanuelo.dance.entity.Inscripcion;
 import com.entrepanuelo.dance.entity.Usuario;
 import com.entrepanuelo.dance.entity.enums.EstadoConcurso;
 import com.entrepanuelo.dance.entity.enums.EstadoInscripcion;
+import com.entrepanuelo.dance.entity.enums.GeneroBailarin;
 import com.entrepanuelo.dance.entity.enums.Rol;
 import com.entrepanuelo.dance.entity.enums.TipoDocumento;
 import com.entrepanuelo.dance.entity.enums.TipoNotificacion;
@@ -74,6 +75,8 @@ public class InscripcionServiceImpl implements InscripcionService {
         if (pareja.getRol() != Rol.BAILARIN) {
             throw new BusinessException("El usuario encontrado no es un bailarín");
         }
+
+        validarParejaMixta(solicitante, pareja);
 
         if (!Boolean.TRUE.equals(pareja.getActivo())) {
             throw new BusinessException("La cuenta de la pareja no está activa");
@@ -148,6 +151,7 @@ public class InscripcionServiceImpl implements InscripcionService {
         Usuario usuario = buscarUsuario(dni);
 
         validarRespuesta(inscripcion, usuario);
+        validarParejaMixta(inscripcion.getSolicitante(), inscripcion.getPareja());
 
         inscripcion.setEstado(EstadoInscripcion.CONFIRMADA);
         inscripcion.setFechaRespuesta(LocalDateTime.now());
@@ -200,6 +204,28 @@ public class InscripcionServiceImpl implements InscripcionService {
             inscripcion.setEstado(EstadoInscripcion.VENCIDA);
             inscripcionRepository.save(inscripcion);
             throw new BusinessException("La solicitud venció y ya no puede responderse");
+        }
+    }
+
+    private void validarParejaMixta(Usuario solicitante, Usuario pareja) {
+        GeneroBailarin generoSolicitante = solicitante.getPerfil() != null
+                ? solicitante.getPerfil().getGenero() : null;
+        GeneroBailarin generoPareja = pareja.getPerfil() != null
+                ? pareja.getPerfil().getGenero() : null;
+
+        if (generoSolicitante == null) {
+            throw new BusinessException(
+                    "Completa tu género como Hombre o Mujer en tu perfil antes de inscribirte");
+        }
+
+        if (generoPareja == null) {
+            throw new BusinessException(
+                    "Tu pareja debe completar su género como Hombre o Mujer en su perfil");
+        }
+
+        if (generoSolicitante == generoPareja) {
+            throw new BusinessException(
+                    "La inscripción requiere una pareja formada por un hombre y una mujer");
         }
     }
 

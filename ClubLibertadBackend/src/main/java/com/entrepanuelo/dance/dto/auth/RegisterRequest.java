@@ -1,6 +1,7 @@
 package com.entrepanuelo.dance.dto.auth;
 
 import com.entrepanuelo.dance.entity.enums.TipoDocumento;
+import com.entrepanuelo.dance.entity.enums.GeneroBailarin;
 import jakarta.validation.constraints.*;
 import lombok.*;
 
@@ -50,8 +51,8 @@ public class RegisterRequest {
     @Pattern(regexp = "^$|^[0-9]{9}$", message = "El teléfono debe tener 9 dígitos")
     private String telefono;
 
-    @Size(max = 20, message = "Género inválido")
-    private String genero;
+    @NotNull(message = "Selecciona Hombre o Mujer")
+    private GeneroBailarin genero;
 
     @Size(max = 50, message = "Categoría inválida")
     private String categoria;

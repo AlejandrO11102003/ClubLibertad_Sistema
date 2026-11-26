@@ -30,7 +30,7 @@ const FORM_INICIAL: FormState = {
   nombre: "",
   edadMin: "",
   edadMax: "",
-  genero: "",
+  genero: "Mixto",
   activa: true,
 };
 
@@ -416,7 +416,7 @@ export default function AdminCategorias() {
 
               <div>
                 <label className="mb-1.5 block text-[13px] font-medium text-ink">
-                  Género / Modalidad
+                  Modalidad de pareja
                 </label>
                 <select
                   name="genero"
@@ -424,10 +424,7 @@ export default function AdminCategorias() {
                   onChange={handleChange}
                   className={`${inputBase} cursor-pointer`}
                 >
-                  <option value="">Sin definir</option>
-                  <option value="Mixto">Mixto</option>
-                  <option value="Femenino">Femenino</option>
-                  <option value="Masculino">Masculino</option>
+                  <option value="Mixto">Mixto (hombre y mujer)</option>
                 </select>
               </div>
 

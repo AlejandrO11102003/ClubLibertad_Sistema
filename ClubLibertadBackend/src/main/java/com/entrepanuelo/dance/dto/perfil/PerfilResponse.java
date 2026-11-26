@@ -52,7 +52,7 @@ public class PerfilResponse {
                 .telefono(p != null ? p.getTelefono() : null)
                 .ciudad(p != null ? p.getCiudad() : null)
                 .nacionalidad(p != null ? p.getNacionalidad() : null)
-                .genero(p != null ? p.getGenero() : null)
+                .genero(p != null && p.getGenero() != null ? p.getGenero().name() : null)
                 .categoria(p != null ? p.getCategoria() : null)
                 .academiaActual(p != null ? p.getAcademiaActual() : null)
                 .anioInicio(p != null ? p.getAnioInicio() : null)

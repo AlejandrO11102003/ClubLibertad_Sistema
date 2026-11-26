@@ -53,7 +53,7 @@ public class UsuarioResponse {
              .email(p.getEmail())
              .telefono(p.getTelefono())
              .ciudad(p.getCiudad())
-             .genero(p.getGenero())
+             .genero(p.getGenero() != null ? p.getGenero().name() : null)
              .categoria(p.getCategoria())
              .academiaActual(p.getAcademiaActual())
              .anioInicio(p.getAnioInicio())

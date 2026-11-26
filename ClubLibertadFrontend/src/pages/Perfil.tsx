@@ -127,6 +127,10 @@ export default function PerfilPage() {
   const validar = () => {
     const err: Record<string, string> = {};
 
+    if (form.genero !== "HOMBRE" && form.genero !== "MUJER") {
+      err.genero = "Selecciona Hombre o Mujer.";
+    }
+
     if (form.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) {
       err.email = "Ingresa un correo electrónico válido.";
     }
@@ -444,18 +448,23 @@ export default function PerfilPage() {
                   </div>
 
                   <div>
-                    <label className="mb-1.5 block text-[13px] font-medium text-ink">Género / Modalidad</label>
+                    <label className="mb-1.5 block text-[13px] font-medium text-ink">Género</label>
                     <select
                       name="genero"
                       value={form.genero || ""}
                       onChange={handleChange}
-                      className={`${inputBase} cursor-pointer border-line focus:border-primary`}
+                      required
+                      className={`${inputBase} cursor-pointer ${
+                        errores.genero ? "border-danger" : "border-line"
+                      } focus:border-primary`}
                     >
-                      <option value="">Sin definir</option>
-                      <option value="Femenino">Femenino (Dama)</option>
-                      <option value="Masculino">Masculino (Varón)</option>
-                      <option value="Otro">Otro</option>
+                      <option value="" disabled>Selecciona tu género</option>
+                      <option value="MUJER">Mujer</option>
+                      <option value="HOMBRE">Hombre</option>
                     </select>
+                    {errores.genero && (
+                      <p className="mt-1 text-xs text-danger">{errores.genero}</p>
+                    )}
                   </div>
 
                   <div>

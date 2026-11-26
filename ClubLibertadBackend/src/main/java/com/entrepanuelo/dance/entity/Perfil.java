@@ -1,8 +1,6 @@
 package com.entrepanuelo.dance.entity;
 
-
-
-
+import com.entrepanuelo.dance.entity.enums.GeneroBailarin;
 import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
@@ -49,8 +47,9 @@ public class Perfil {
     @Column(name = "telefono", length = 20)
     private String telefono;
 
+    @Enumerated(EnumType.STRING)
     @Column(name = "genero", length = 20)
-    private String genero;
+    private GeneroBailarin genero;
 
     @Column(name = "categoria", length = 50)
     private String categoria;

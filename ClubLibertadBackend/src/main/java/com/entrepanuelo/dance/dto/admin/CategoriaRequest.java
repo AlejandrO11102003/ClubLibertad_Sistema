@@ -4,6 +4,7 @@ import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.*;
 
@@ -26,7 +27,7 @@ public class CategoriaRequest {
     @Max(value = 120, message = "La edad máxima no es válida")
     private Integer edadMax;
 
-    @Size(max = 20, message = "El género es demasiado largo")
+    @Pattern(regexp = "^Mixto$", message = "La modalidad de categoría debe ser Mixto")
     private String genero;
 
     private Boolean activa;

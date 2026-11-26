@@ -38,7 +38,7 @@ export default function RegistroBailarin() {
     email: "",
     telefono: "",
     fechaNacimiento: "",
-    genero: "Femenino",
+    genero: "",
     categoria: "Adultos (22 a 34 años)",
     clubAcademia: "",
     password: "",
@@ -119,6 +119,10 @@ export default function RegistroBailarin() {
 
     if (!form.apellidos.trim()) {
       err.apellidos = "Ingresa tus apellidos.";
+    }
+
+    if (form.genero !== "HOMBRE" && form.genero !== "MUJER") {
+      err.genero = "Selecciona Hombre o Mujer.";
     }
 
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
@@ -488,19 +492,23 @@ export default function RegistroBailarin() {
                 {/* Género */}
                 <div>
                   <label htmlFor="genero" className="mb-1.5 block text-[13px] font-medium text-ink">
-                    Género / Modalidad
+                    Género
                   </label>
                   <select
                     id="genero"
                     name="genero"
                     value={form.genero}
                     onChange={handleChange}
+                    required
                     className={`${inputBase} border-line focus:border-primary cursor-pointer`}
                   >
-                    <option value="Femenino">Femenino (Dama)</option>
-                    <option value="Masculino">Masculino (Varón)</option>
-                    <option value="Otro">Otro</option>
+                    <option value="">Selecciona tu género</option>
+                    <option value="MUJER">Mujer</option>
+                    <option value="HOMBRE">Hombre</option>
                   </select>
+                  {errores.genero && (
+                    <p className="mt-1 text-xs text-danger">{errores.genero}</p>
+                  )}
                 </div>
 
                 {/* Categoría */}

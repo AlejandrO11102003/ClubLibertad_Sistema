@@ -16,6 +16,18 @@ public interface InscripcionRepository extends JpaRepository<Inscripcion, Long> 
 
     @Query("""
             select i from Inscripcion i
+            join fetch i.solicitante s
+            join fetch i.pareja p
+            where (s.id = :usuarioId or p.id = :usuarioId)
+              and i.estado in :estados
+            """)
+    List<Inscripcion> listarActivasPorUsuario(
+            @Param("usuarioId") Long usuarioId,
+            @Param("estados") Collection<EstadoInscripcion> estados
+    );
+
+    @Query("""
+            select i from Inscripcion i
             join fetch i.categoria
             join fetch i.solicitante s
             join fetch i.pareja p

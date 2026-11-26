@@ -197,6 +197,10 @@ public class TrayectoriaServiceImpl implements TrayectoriaService {
         Set<String> claves = new HashSet<>();
 
         for (Resultado resultado : resultados) {
+            if (resultado.getPosicion() == null) {
+                continue;
+            }
+
             TipoLogro tipo = switch (resultado.getPosicion()) {
                 case 1 -> TipoLogro.CAMPEON;
                 case 2 -> TipoLogro.SUBCAMPEON;

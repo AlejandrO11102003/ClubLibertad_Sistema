@@ -58,7 +58,7 @@ Content-Type: application/json
   "apellido": "Perez",
   "email": "juan@example.com",
   "telefono": "987654321",
-  "genero": "MASCULINO",
+  "genero": "HOMBRE",
   "categoria": "Adultos",
   "ciudad": "Lima",
   "academiaActual": "Club Libertad"
@@ -116,7 +116,7 @@ Content-Type: application/json
   "email": "juan@example.com",
   "telefono": "987654321",
   "ciudad": "Lima",
-  "genero": "MASCULINO",
+  "genero": "MUJER",
   "categoria": "Adultos",
   "academiaActual": "Club Libertad",
   "anioInicio": 2018,
@@ -261,7 +261,7 @@ Content-Type: application/json
   "nombre": "Adultos",
   "edadMin": 18,
   "edadMax": 39,
-  "genero": "MIXTO",
+  "genero": "Mixto",
   "activa": true
 }
 
@@ -274,7 +274,7 @@ Content-Type: application/json
   "nombre": "Adultos Actualizado",
   "edadMin": 18,
   "edadMax": 39,
-  "genero": "MIXTO",
+  "genero": "Mixto",
   "activa": true
 }
 
