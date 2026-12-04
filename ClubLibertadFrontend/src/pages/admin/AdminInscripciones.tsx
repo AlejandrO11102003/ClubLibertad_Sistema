@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   AlertTriangle,
@@ -14,9 +14,14 @@ import {
   Concurso,
   EstadoInscripcion,
   Inscripcion,
+  TipoDocumento,
   adminConcursosService,
   adminInscripcionesService,
 } from "../../services/api";
+import { obtenerFechaActualPeru } from "../../utils/plazoInscripcion";
+
+const inputBase =
+  "w-full rounded-btn border border-line bg-cream px-3 py-2 text-[13px] text-ink outline-none focus:border-primary";
 
 const formatearFechaHora = (fecha?: string) => {
   if (!fecha) return "—";
@@ -74,6 +79,16 @@ export default function AdminInscripciones() {
   const [texto, setTexto] = useState("");
   const [detalle, setDetalle] = useState<Inscripcion | null>(null);
   const [exportando, setExportando] = useState(false);
+  const [concursoRegistroId, setConcursoRegistroId] = useState("");
+  const [categoriaRegistroId, setCategoriaRegistroId] = useState("");
+  const [solicitanteTipoDocumento, setSolicitanteTipoDocumento] =
+    useState<TipoDocumento>("DNI");
+  const [solicitanteDni, setSolicitanteDni] = useState("");
+  const [parejaTipoDocumento, setParejaTipoDocumento] = useState<TipoDocumento>("DNI");
+  const [parejaDni, setParejaDni] = useState("");
+  const [registrando, setRegistrando] = useState(false);
+  const [errorRegistro, setErrorRegistro] = useState<string | null>(null);
+  const [exitoRegistro, setExitoRegistro] = useState<string | null>(null);
 
   useEffect(() => {
     let activo = true;
@@ -105,6 +120,15 @@ export default function AdminInscripciones() {
     inscripciones.forEach((i) => mapa.set(i.categoriaId, i.categoriaNombre));
     return Array.from(mapa.entries()).map(([id, nombre]) => ({ id, nombre }));
   }, [inscripciones]);
+
+  const concursoParaRegistro = concursos.find(
+    (concurso) => String(concurso.id) === concursoRegistroId
+  );
+  const categoriasParaRegistro = concursoParaRegistro?.categorias || [];
+  const puedeRegistrarHoy =
+    concursoParaRegistro != null
+      && concursoParaRegistro.estado !== "BORRADOR"
+      && concursoParaRegistro.fechaInicio === obtenerFechaActualPeru();
 
   const filtradas = useMemo(() => {
     const busqueda = normalizar(texto);
@@ -156,6 +180,55 @@ export default function AdminInscripciones() {
     } finally {
       setExportando(false);
     }
+  };
+
+  const registrarPareja = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setErrorRegistro(null);
+    setExitoRegistro(null);
+
+    if (!concursoParaRegistro || !categoriaRegistroId) {
+      setErrorRegistro("Selecciona un concurso y una categoría.");
+      return;
+    }
+
+    if (!puedeRegistrarHoy) {
+      setErrorRegistro("El registro presencial solo está permitido el día del concurso.");
+      return;
+    }
+
+    setRegistrando(true);
+    try {
+      const creada = await adminInscripcionesService.crear({
+        concursoId: concursoParaRegistro.id,
+        categoriaId: Number(categoriaRegistroId),
+        solicitanteTipoDocumento,
+        solicitanteDni,
+        parejaTipoDocumento,
+        parejaDni,
+      });
+
+      setInscripciones((prev) => [creada, ...prev]);
+      setExitoRegistro("Pareja inscrita y confirmada correctamente.");
+      setSolicitanteDni("");
+      setParejaDni("");
+    } catch (err: any) {
+      setErrorRegistro(err?.message || "No se pudo registrar la pareja.");
+    } finally {
+      setRegistrando(false);
+    }
+  };
+
+  const actualizarDocumento = (
+    tipo: TipoDocumento,
+    valor: string,
+    actualizar: (documento: string) => void
+  ) => {
+    actualizar(
+      tipo === "DNI"
+        ? valor.replace(/\D/g, "").slice(0, 8)
+        : valor.replace(/[^A-Za-z0-9]/g, "").slice(0, 20).toUpperCase()
+    );
   };
 
   const tarjetas = [
@@ -234,6 +307,166 @@ export default function AdminInscripciones() {
           );
         })}
       </div>
+
+      <section className="rounded-card border border-line bg-surface p-4 shadow-sm2 sm:p-5">
+        <div className="mb-4">
+          <h2 className="font-display text-lg font-bold text-ink">
+            Registrar pareja presencial
+          </h2>
+          <p className="mt-1 text-[13px] text-ink-muted">
+            Se confirma directamente. Ambos bailarines deben tener una cuenta activa y cumplir
+            la regla de pareja; el registro respeta el cupo de la categoría y solo está disponible
+            el día del concurso.
+          </p>
+        </div>
+
+        {errorRegistro && (
+          <p role="alert" className="mb-3 rounded-btn bg-blush px-3 py-2 text-[13px] text-danger">
+            {errorRegistro}
+          </p>
+        )}
+        {exitoRegistro && (
+          <p role="status" className="mb-3 rounded-btn bg-[#EAF5EF] px-3 py-2 text-[13px] text-success">
+            {exitoRegistro}
+          </p>
+        )}
+
+        <form onSubmit={registrarPareja} className="space-y-4">
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            <div>
+              <label className="mb-1 block text-[11px] font-medium text-ink-muted">
+                Concurso
+              </label>
+              <select
+                required
+                value={concursoRegistroId}
+                onChange={(e) => {
+                  setConcursoRegistroId(e.target.value);
+                  setCategoriaRegistroId("");
+                  setErrorRegistro(null);
+                  setExitoRegistro(null);
+                }}
+                className={inputBase}
+              >
+                <option value="">Selecciona un concurso</option>
+                {concursos
+                  .filter((concurso) => concurso.estado !== "BORRADOR")
+                  .map((concurso) => (
+                    <option key={concurso.id} value={concurso.id}>
+                      {concurso.nombre} · {concurso.fechaInicio}
+                    </option>
+                  ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-[11px] font-medium text-ink-muted">
+                Categoría
+              </label>
+              <select
+                required
+                value={categoriaRegistroId}
+                onChange={(e) => setCategoriaRegistroId(e.target.value)}
+                disabled={!concursoParaRegistro}
+                className={inputBase}
+              >
+                <option value="">Selecciona una categoría</option>
+                {categoriasParaRegistro.map((categoria) => (
+                  <option key={categoria.categoriaId} value={categoria.categoriaId}>
+                    {categoria.nombre}
+                    {categoria.cupo != null ? ` · Cupo ${categoria.cupo}` : " · Sin límite"}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            <div>
+              <label className="mb-1 block text-[11px] font-medium text-ink-muted">
+                Primer bailarín
+              </label>
+              <div className="flex gap-2">
+                <select
+                  value={solicitanteTipoDocumento}
+                  onChange={(e) => {
+                    const tipo = e.target.value as TipoDocumento;
+                    setSolicitanteTipoDocumento(tipo);
+                    setSolicitanteDni("");
+                  }}
+                  className={`${inputBase} max-w-[130px]`}
+                >
+                  <option value="DNI">DNI</option>
+                  <option value="CE">CE</option>
+                </select>
+                <input
+                  required
+                  value={solicitanteDni}
+                  onChange={(e) =>
+                    actualizarDocumento(
+                      solicitanteTipoDocumento,
+                      e.target.value,
+                      setSolicitanteDni
+                    )
+                  }
+                  inputMode={solicitanteTipoDocumento === "DNI" ? "numeric" : "text"}
+                  maxLength={solicitanteTipoDocumento === "DNI" ? 8 : 20}
+                  placeholder="Documento"
+                  className={inputBase}
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-[11px] font-medium text-ink-muted">
+                Pareja
+              </label>
+              <div className="flex gap-2">
+                <select
+                  value={parejaTipoDocumento}
+                  onChange={(e) => {
+                    const tipo = e.target.value as TipoDocumento;
+                    setParejaTipoDocumento(tipo);
+                    setParejaDni("");
+                  }}
+                  className={`${inputBase} max-w-[130px]`}
+                >
+                  <option value="DNI">DNI</option>
+                  <option value="CE">CE</option>
+                </select>
+                <input
+                  required
+                  value={parejaDni}
+                  onChange={(e) =>
+                    actualizarDocumento(parejaTipoDocumento, e.target.value, setParejaDni)
+                  }
+                  inputMode={parejaTipoDocumento === "DNI" ? "numeric" : "text"}
+                  maxLength={parejaTipoDocumento === "DNI" ? 8 : 20}
+                  placeholder="Documento"
+                  className={inputBase}
+                />
+              </div>
+            </div>
+          </div>
+
+          {concursoParaRegistro && !puedeRegistrarHoy && (
+            <p className="text-[12px] text-ink-muted">
+              El registro administrativo estará habilitado el día del concurso (
+              {concursoParaRegistro.fechaInicio}).
+            </p>
+          )}
+
+          <div className="flex justify-end">
+            <button
+              type="submit"
+              disabled={registrando || !puedeRegistrarHoy}
+              className="rounded-btn bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {registrando ? "Registrando…" : "Registrar y confirmar pareja"}
+            </button>
+          </div>
+        </form>
+      </section>
 
       <section className="rounded-card border border-line bg-surface p-4 shadow-sm2 sm:p-5">
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">

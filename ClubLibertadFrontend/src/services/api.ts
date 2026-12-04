@@ -888,7 +888,23 @@ export interface AdminInscripcionFiltros {
   texto?: string;
 }
 
+export interface AdminInscripcionRequest {
+  concursoId: number;
+  categoriaId: number;
+  solicitanteTipoDocumento: TipoDocumento;
+  solicitanteDni: string;
+  parejaTipoDocumento: TipoDocumento;
+  parejaDni: string;
+}
+
 export const adminInscripcionesService = {
+
+  async crear(data: AdminInscripcionRequest): Promise<Inscripcion> {
+    return apiFetchData<Inscripcion>("/admin/inscripciones", {
+      method: "POST",
+      body: JSON.stringify(data),
+    });
+  },
 
   async listar(filtros: AdminInscripcionFiltros = {}): Promise<Inscripcion[]> {
     const params = new URLSearchParams();

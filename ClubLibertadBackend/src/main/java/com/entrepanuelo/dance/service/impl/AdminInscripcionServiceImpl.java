@@ -1,12 +1,23 @@
 package com.entrepanuelo.dance.service.impl;
 
+import com.entrepanuelo.dance.dto.inscripcion.AdminInscripcionRequest;
 import com.entrepanuelo.dance.dto.inscripcion.InscripcionResponse;
+import com.entrepanuelo.dance.entity.Concurso;
+import com.entrepanuelo.dance.entity.ConcursoCategoria;
 import com.entrepanuelo.dance.entity.Inscripcion;
+import com.entrepanuelo.dance.entity.Usuario;
+import com.entrepanuelo.dance.entity.enums.EstadoConcurso;
 import com.entrepanuelo.dance.entity.enums.EstadoInscripcion;
+import com.entrepanuelo.dance.entity.enums.Rol;
+import com.entrepanuelo.dance.entity.enums.TipoDocumento;
+import com.entrepanuelo.dance.entity.enums.TipoNotificacion;
+import com.entrepanuelo.dance.exception.BusinessException;
 import com.entrepanuelo.dance.exception.ResourceNotFoundException;
 import com.entrepanuelo.dance.repository.ConcursoRepository;
 import com.entrepanuelo.dance.repository.InscripcionRepository;
+import com.entrepanuelo.dance.repository.UsuarioRepository;
 import com.entrepanuelo.dance.service.AdminInscripcionService;
+import com.entrepanuelo.dance.service.NotificacionService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -16,7 +27,9 @@ import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import java.text.Normalizer;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -28,8 +41,80 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class AdminInscripcionServiceImpl implements AdminInscripcionService {
 
+    private static final ZoneId ZONA_HORARIA_PERU = ZoneId.of("America/Lima");
+
     private final InscripcionRepository inscripcionRepository;
     private final ConcursoRepository concursoRepository;
+    private final UsuarioRepository usuarioRepository;
+    private final CupoInscripcionService cupoInscripcionService;
+    private final InscripcionValidator inscripcionValidator;
+    private final NotificacionService notificacionService;
+
+    @Override
+    @Transactional
+    public InscripcionResponse crear(AdminInscripcionRequest request) {
+        Concurso concurso = concursoRepository.findById(request.getConcursoId())
+                .orElseThrow(() -> new ResourceNotFoundException("Concurso no encontrado"));
+
+        if (!LocalDate.now(ZONA_HORARIA_PERU).equals(concurso.getFechaInicio())) {
+            throw new BusinessException(
+                    "El registro administrativo solo está permitido el día del concurso");
+        }
+        if (concurso.getEstado() == EstadoConcurso.BORRADOR) {
+            throw new BusinessException("No se puede inscribir en un concurso en borrador");
+        }
+
+        ConcursoCategoria asignacion = cupoInscripcionService.bloquearAsignacion(
+                concurso.getId(), request.getCategoriaId());
+        Usuario solicitante = buscarBailarin(
+                request.getSolicitanteTipoDocumento(), request.getSolicitanteDni());
+        Usuario pareja = buscarBailarin(
+                request.getParejaTipoDocumento(), request.getParejaDni());
+
+        if (solicitante.getId().equals(pareja.getId())) {
+            throw new BusinessException("Debes registrar a dos bailarines distintos");
+        }
+
+        inscripcionValidator.validarParejaMixta(solicitante, pareja);
+        inscripcionValidator.validarSinInscripcionActiva(
+                concurso.getId(), asignacion.getCategoria().getId(), solicitante.getId(),
+                "El primer bailarín ya tiene una inscripción activa en esta categoría");
+        inscripcionValidator.validarSinInscripcionActiva(
+                concurso.getId(), asignacion.getCategoria().getId(), pareja.getId(),
+                "El segundo bailarín ya tiene una inscripción activa en esta categoría");
+        cupoInscripcionService.validarCupoDisponible(asignacion);
+
+        LocalDateTime ahora = LocalDateTime.now();
+        Inscripcion inscripcion = Inscripcion.builder()
+                .concurso(concurso)
+                .categoria(asignacion.getCategoria())
+                .solicitante(solicitante)
+                .pareja(pareja)
+                .estado(EstadoInscripcion.CONFIRMADA)
+                .fechaSolicitud(ahora)
+                .fechaRespuesta(ahora)
+                .fechaVencimiento(ahora)
+                .build();
+
+        Inscripcion guardada = inscripcionRepository.save(inscripcion);
+        String contexto = "\"" + concurso.getNombre() + "\" ("
+                + asignacion.getCategoria().getNombre() + ")";
+
+        notificacionService.crear(
+                solicitante,
+                TipoNotificacion.SOLICITUD_ACEPTADA,
+                "El administrador confirmó tu inscripción con "
+                        + nombreCompleto(pareja) + " en " + contexto,
+                guardada.getId());
+        notificacionService.crear(
+                pareja,
+                TipoNotificacion.SOLICITUD_ACEPTADA,
+                "El administrador confirmó tu inscripción con "
+                        + nombreCompleto(solicitante) + " en " + contexto,
+                guardada.getId());
+
+        return InscripcionResponse.from(guardada);
+    }
 
     @Override
     @Transactional(readOnly = true)
@@ -168,6 +253,21 @@ public class AdminInscripcionServiceImpl implements AdminInscripcionService {
         String nombre = (usuario.getPerfil().getNombre() + " "
                 + usuario.getPerfil().getApellido()).trim();
         return nombre.isBlank() ? usuario.getDni() : nombre;
+    }
+
+    private Usuario buscarBailarin(TipoDocumento tipoDocumento, String dni) {
+        Usuario usuario = usuarioRepository.findByTipoDocumentoAndDni(tipoDocumento, dni)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "No existe un bailarín registrado con el documento indicado"));
+
+        if (usuario.getRol() != Rol.BAILARIN) {
+            throw new BusinessException("El usuario encontrado no es un bailarín");
+        }
+        if (!Boolean.TRUE.equals(usuario.getActivo())) {
+            throw new BusinessException("La cuenta de uno de los bailarines no está activa");
+        }
+
+        return usuario;
     }
 
     private boolean coincide(Inscripcion inscripcion, String filtro) {

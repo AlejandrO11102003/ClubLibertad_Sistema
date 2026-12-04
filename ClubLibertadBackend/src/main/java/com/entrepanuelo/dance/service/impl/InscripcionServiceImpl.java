@@ -8,7 +8,6 @@ import com.entrepanuelo.dance.entity.Inscripcion;
 import com.entrepanuelo.dance.entity.Usuario;
 import com.entrepanuelo.dance.entity.enums.EstadoConcurso;
 import com.entrepanuelo.dance.entity.enums.EstadoInscripcion;
-import com.entrepanuelo.dance.entity.enums.GeneroBailarin;
 import com.entrepanuelo.dance.entity.enums.Rol;
 import com.entrepanuelo.dance.entity.enums.TipoDocumento;
 import com.entrepanuelo.dance.entity.enums.TipoNotificacion;
@@ -16,7 +15,6 @@ import com.entrepanuelo.dance.exception.BusinessException;
 import com.entrepanuelo.dance.exception.ForbiddenException;
 import com.entrepanuelo.dance.exception.ResourceNotFoundException;
 import com.entrepanuelo.dance.repository.ConcursoRepository;
-import com.entrepanuelo.dance.repository.ConcursoCategoriaRepository;
 import com.entrepanuelo.dance.repository.InscripcionRepository;
 import com.entrepanuelo.dance.repository.UsuarioRepository;
 import com.entrepanuelo.dance.service.InscripcionService;
@@ -34,16 +32,14 @@ import java.util.List;
 @RequiredArgsConstructor
 public class InscripcionServiceImpl implements InscripcionService {
 
-    private static final List<EstadoInscripcion> ESTADOS_ACTIVOS =
-            List.of(EstadoInscripcion.PENDIENTE, EstadoInscripcion.CONFIRMADA);
-
     private static final int DIAS_VIGENCIA_SOLICITUD = 7;
 
     private static final ZoneId ZONA_HORARIA_PERU = ZoneId.of("America/Lima");
 
     private final InscripcionRepository inscripcionRepository;
     private final ConcursoRepository concursoRepository;
-    private final ConcursoCategoriaRepository concursoCategoriaRepository;
+    private final CupoInscripcionService cupoInscripcionService;
+    private final InscripcionValidator inscripcionValidator;
     private final UsuarioRepository usuarioRepository;
     private final NotificacionService notificacionService;
 
@@ -57,10 +53,8 @@ public class InscripcionServiceImpl implements InscripcionService {
 
         validarInscripcionesAbiertas(concurso);
 
-        ConcursoCategoria asignacion = concursoCategoriaRepository.buscarParaInscripcion(
-                        concurso.getId(), request.getCategoriaId())
-                .orElseThrow(() -> new BusinessException(
-                        "La categoría seleccionada no pertenece al concurso"));
+        ConcursoCategoria asignacion = cupoInscripcionService.bloquearAsignacion(
+                concurso.getId(), request.getCategoriaId());
 
         if (solicitante.getDni().equals(request.getParejaDni())) {
             throw new BusinessException("No puedes invitarte a ti mismo como pareja");
@@ -79,21 +73,21 @@ public class InscripcionServiceImpl implements InscripcionService {
             throw new BusinessException("El usuario encontrado no es un bailarín");
         }
 
-        validarParejaMixta(solicitante, pareja);
+        inscripcionValidator.validarParejaMixta(solicitante, pareja);
 
         if (!Boolean.TRUE.equals(pareja.getActivo())) {
             throw new BusinessException("La cuenta de la pareja no está activa");
         }
 
-        validarSinInscripcionActiva(
+        inscripcionValidator.validarSinInscripcionActiva(
                 concurso.getId(), asignacion.getCategoria().getId(), solicitante.getId(),
                 "Ya tienes una inscripción activa en esta categoría");
 
-        validarSinInscripcionActiva(
+        inscripcionValidator.validarSinInscripcionActiva(
                 concurso.getId(), asignacion.getCategoria().getId(), pareja.getId(),
                 "Tu pareja ya tiene una inscripción activa en esta categoría");
 
-        validarCupoDisponible(asignacion);
+        cupoInscripcionService.validarCupoDisponible(asignacion);
 
         LocalDateTime ahora = LocalDateTime.now();
 
@@ -159,7 +153,8 @@ public class InscripcionServiceImpl implements InscripcionService {
         validarPendiente(inscripcion);
         validarInscripcionesAbiertas(inscripcion.getConcurso());
         validarVigenciaSolicitud(inscripcion);
-        validarParejaMixta(inscripcion.getSolicitante(), inscripcion.getPareja());
+        inscripcionValidator.validarParejaMixta(
+                inscripcion.getSolicitante(), inscripcion.getPareja());
 
         inscripcion.setEstado(EstadoInscripcion.CONFIRMADA);
         inscripcion.setFechaRespuesta(LocalDateTime.now());
@@ -235,55 +230,6 @@ public class InscripcionServiceImpl implements InscripcionService {
             inscripcion.setEstado(EstadoInscripcion.VENCIDA);
             inscripcionRepository.save(inscripcion);
             throw new BusinessException("La solicitud venció y ya no puede responderse");
-        }
-    }
-
-    private void validarParejaMixta(Usuario solicitante, Usuario pareja) {
-        GeneroBailarin generoSolicitante = solicitante.getPerfil() != null
-                ? solicitante.getPerfil().getGenero() : null;
-        GeneroBailarin generoPareja = pareja.getPerfil() != null
-                ? pareja.getPerfil().getGenero() : null;
-
-        if (generoSolicitante == null) {
-            throw new BusinessException(
-                    "Completa tu género como Hombre o Mujer en tu perfil antes de inscribirte");
-        }
-
-        if (generoPareja == null) {
-            throw new BusinessException(
-                    "Tu pareja debe completar su género como Hombre o Mujer en su perfil");
-        }
-
-        if (generoSolicitante == generoPareja) {
-            throw new BusinessException(
-                    "La inscripción requiere una pareja formada por un hombre y una mujer");
-        }
-    }
-
-    private void validarSinInscripcionActiva(Long concursoId, Long categoriaId,
-                                             Long usuarioId, String mensaje) {
-        long activas = inscripcionRepository.contarActivas(
-                concursoId, categoriaId, usuarioId, ESTADOS_ACTIVOS);
-
-        if (activas > 0) {
-            throw new BusinessException(mensaje);
-        }
-    }
-
-    private void validarCupoDisponible(ConcursoCategoria asignacion) {
-        Integer cupo = asignacion.getCupo();
-        if (cupo == null) {
-            return;
-        }
-
-        long inscripcionesActivas = inscripcionRepository.contarActivasPorCategoria(
-                asignacion.getConcurso().getId(),
-                asignacion.getCategoria().getId(),
-                ESTADOS_ACTIVOS);
-
-        if (inscripcionesActivas >= cupo) {
-            throw new BusinessException(
-                    "Se alcanzó el cupo máximo de parejas para esta categoría");
         }
     }
 
