@@ -24,7 +24,9 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.List;
 
 @Service
@@ -35,6 +37,8 @@ public class InscripcionServiceImpl implements InscripcionService {
             List.of(EstadoInscripcion.PENDIENTE, EstadoInscripcion.CONFIRMADA);
 
     private static final int DIAS_VIGENCIA_SOLICITUD = 7;
+
+    private static final ZoneId ZONA_HORARIA_PERU = ZoneId.of("America/Lima");
 
     private final InscripcionRepository inscripcionRepository;
     private final ConcursoRepository concursoRepository;
@@ -49,9 +53,7 @@ public class InscripcionServiceImpl implements InscripcionService {
         Concurso concurso = concursoRepository.findById(request.getConcursoId())
                 .orElseThrow(() -> new ResourceNotFoundException("Concurso no encontrado"));
 
-        if (concurso.getEstado() != EstadoConcurso.PUBLICADO) {
-            throw new BusinessException("El concurso no está abierto para inscripciones");
-        }
+        validarInscripcionesAbiertas(concurso);
 
         ConcursoCategoria asignacion = concurso.getCategorias().stream()
                 .filter(cc -> cc.getCategoria().getId().equals(request.getCategoriaId()))
@@ -150,7 +152,10 @@ public class InscripcionServiceImpl implements InscripcionService {
         Inscripcion inscripcion = buscarInscripcion(id);
         Usuario usuario = buscarUsuario(dni);
 
-        validarRespuesta(inscripcion, usuario);
+        validarDestinatario(inscripcion, usuario);
+        validarPendiente(inscripcion);
+        validarInscripcionesAbiertas(inscripcion.getConcurso());
+        validarVigenciaSolicitud(inscripcion);
         validarParejaMixta(inscripcion.getSolicitante(), inscripcion.getPareja());
 
         inscripcion.setEstado(EstadoInscripcion.CONFIRMADA);
@@ -192,14 +197,37 @@ public class InscripcionServiceImpl implements InscripcionService {
     }
 
     private void validarRespuesta(Inscripcion inscripcion, Usuario usuario) {
+        validarDestinatario(inscripcion, usuario);
+        validarPendiente(inscripcion);
+        validarVigenciaSolicitud(inscripcion);
+    }
+
+    private void validarInscripcionesAbiertas(Concurso concurso) {
+        if (concurso.getEstado() != EstadoConcurso.PUBLICADO) {
+            throw new BusinessException("El concurso no está abierto para inscripciones");
+        }
+
+        LocalDate fechaLimite = concurso.getFechaInicio().minusDays(1);
+        if (LocalDate.now(ZONA_HORARIA_PERU).isAfter(fechaLimite)) {
+            throw new BusinessException(
+                    "El plazo de inscripción terminó el " + fechaLimite
+                            + ". Contacta al administrador");
+        }
+    }
+
+    private void validarDestinatario(Inscripcion inscripcion, Usuario usuario) {
         if (!inscripcion.getPareja().getId().equals(usuario.getId())) {
             throw new ForbiddenException("Solo la pareja invitada puede responder esta solicitud");
         }
+    }
 
+    private void validarPendiente(Inscripcion inscripcion) {
         if (inscripcion.getEstado() != EstadoInscripcion.PENDIENTE) {
             throw new BusinessException("La solicitud ya fue respondida");
         }
+    }
 
+    private void validarVigenciaSolicitud(Inscripcion inscripcion) {
         if (inscripcion.getFechaVencimiento().isBefore(LocalDateTime.now())) {
             inscripcion.setEstado(EstadoInscripcion.VENCIDA);
             inscripcionRepository.save(inscripcion);

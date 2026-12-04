@@ -126,6 +126,8 @@ export interface Inscripcion {
   id: number;
   concursoId: number;
   concursoNombre: string;
+  fechaInicio: string;
+  estadoConcurso: EstadoConcurso;
   categoriaId: number;
   categoriaNombre: string;
   solicitanteId: number;

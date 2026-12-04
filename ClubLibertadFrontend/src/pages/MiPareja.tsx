@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowLeft, CalendarDays, Check, X } from "lucide-react";
 import { Inscripcion, inscripcionesService } from "../services/api";
+import {calcularFechaLimiteInscripcion,concursoTieneInscripcionesAbiertas,} from "../utils/plazoInscripcion";
 
 type Alerta = { tipo: "error" | "exito"; texto: string } | null;
 
@@ -15,6 +16,13 @@ const formatearFechaHora = (fecha?: string) => {
     minute: "2-digit",
   });
 };
+
+const formatearFecha = (fecha: string) =>
+  new Date(`${fecha}T00:00:00`).toLocaleDateString("es-PE", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
 
 export default function MiPareja() {
   const [pendientes, setPendientes] = useState<Inscripcion[]>([]);
@@ -130,62 +138,78 @@ export default function MiPareja() {
           </div>
         ) : (
           <div className="space-y-4">
-            {pendientes.map((solicitud) => (
-              <article
-                key={solicitud.id}
-                className="rounded-card border border-line bg-surface p-5 shadow-sm2"
-              >
-                <div className="flex items-start gap-3">
-                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-semibold text-white">
-                    {solicitud.solicitanteNombre
-                      .split(" ")
-                      .map((p) => p[0])
-                      .slice(0, 2)
-                      .join("")}
+            {pendientes.map((solicitud) => {
+              const puedeAceptar = concursoTieneInscripcionesAbiertas({
+                fechaInicio: solicitud.fechaInicio,
+                estado: solicitud.estadoConcurso,
+              });
+
+              return (
+                <article
+                  key={solicitud.id}
+                  className="rounded-card border border-line bg-surface p-5 shadow-sm2"
+                >
+                  <div className="flex items-start gap-3">
+                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-semibold text-white">
+                      {solicitud.solicitanteNombre
+                        .split(" ")
+                        .map((p) => p[0])
+                        .slice(0, 2)
+                        .join("")}
+                    </div>
+
+                    <div className="min-w-0 flex-1">
+                      <h2 className="font-display text-lg font-bold text-ink">
+                        {solicitud.solicitanteNombre}
+                      </h2>
+                      <p className="text-[13px] text-ink-muted">
+                        Te invita a participar en{" "}
+                        <strong className="text-ink">{solicitud.concursoNombre}</strong>
+                      </p>
+                      <p className="mt-1 text-[13px] text-ink-muted">
+                        Categoría: <strong className="text-ink">{solicitud.categoriaNombre}</strong>
+                      </p>
+                      <p className="mt-2 flex items-center gap-1.5 text-[12px] text-ink-muted">
+                        <CalendarDays size={14} />
+                        Enviada: {formatearFechaHora(solicitud.fechaSolicitud)} · Vence:{" "}
+                        {formatearFechaHora(solicitud.fechaVencimiento)}
+                      </p>
+                      <p className="mt-1 text-[12px] text-ink-muted">
+                        Límite para aceptar:{" "}
+                        {formatearFecha(calcularFechaLimiteInscripcion(solicitud.fechaInicio))}
+                      </p>
+                      {!puedeAceptar && (
+                        <p className="mt-2 text-[12px] font-medium text-danger">
+                          El plazo para aceptar terminó. Comunícate con el administrador.
+                        </p>
+                      )}
+                    </div>
                   </div>
 
-                  <div className="min-w-0 flex-1">
-                    <h2 className="font-display text-lg font-bold text-ink">
-                      {solicitud.solicitanteNombre}
-                    </h2>
-                    <p className="text-[13px] text-ink-muted">
-                      Te invita a participar en{" "}
-                      <strong className="text-ink">{solicitud.concursoNombre}</strong>
-                    </p>
-                    <p className="mt-1 text-[13px] text-ink-muted">
-                      Categoría: <strong className="text-ink">{solicitud.categoriaNombre}</strong>
-                    </p>
-                    <p className="mt-2 flex items-center gap-1.5 text-[12px] text-ink-muted">
-                      <CalendarDays size={14} />
-                      Enviada: {formatearFechaHora(solicitud.fechaSolicitud)} · Vence:{" "}
-                      {formatearFechaHora(solicitud.fechaVencimiento)}
-                    </p>
+                  <div className="mt-4 flex flex-col gap-2 border-t border-line pt-4 sm:flex-row sm:justify-end">
+                    <button
+                      onClick={() => responder(solicitud.id, false)}
+                      disabled={accionId === solicitud.id}
+                      className="inline-flex items-center justify-center gap-1.5 rounded-btn border border-line px-4 py-2 text-sm font-medium text-ink-muted transition hover:border-danger hover:text-danger disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                      <X size={16} /> Rechazar
+                    </button>
+                    <button
+                      onClick={() => responder(solicitud.id, true)}
+                      disabled={accionId === solicitud.id || !puedeAceptar}
+                      className="inline-flex items-center justify-center gap-1.5 rounded-btn bg-primary px-4 py-2 text-sm font-semibold text-white transition hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                      {accionId === solicitud.id ? (
+                        <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/35 border-t-white" />
+                      ) : (
+                        <Check size={16} />
+                      )}
+                      Aceptar
+                    </button>
                   </div>
-                </div>
-
-                <div className="mt-4 flex flex-col gap-2 border-t border-line pt-4 sm:flex-row sm:justify-end">
-                  <button
-                    onClick={() => responder(solicitud.id, false)}
-                    disabled={accionId === solicitud.id}
-                    className="inline-flex items-center justify-center gap-1.5 rounded-btn border border-line px-4 py-2 text-sm font-medium text-ink-muted transition hover:border-danger hover:text-danger disabled:cursor-not-allowed disabled:opacity-60"
-                  >
-                    <X size={16} /> Rechazar
-                  </button>
-                  <button
-                    onClick={() => responder(solicitud.id, true)}
-                    disabled={accionId === solicitud.id}
-                    className="inline-flex items-center justify-center gap-1.5 rounded-btn bg-primary px-4 py-2 text-sm font-semibold text-white transition hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-60"
-                  >
-                    {accionId === solicitud.id ? (
-                      <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/35 border-t-white" />
-                    ) : (
-                      <Check size={16} />
-                    )}
-                    Aceptar
-                  </button>
-                </div>
-              </article>
-            ))}
+                </article>
+              );
+            })}
           </div>
         )}
       </main>

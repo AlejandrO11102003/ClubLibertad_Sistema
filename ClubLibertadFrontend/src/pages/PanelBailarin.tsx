@@ -13,6 +13,7 @@ import {
 import useTheme from "../hooks/useTheme";
 import EpHeader from "../components/layout/EpHeader";
 import "../styles/entrepanuelos.css";
+import {calcularFechaLimiteInscripcion,concursoTieneInscripcionesAbiertas,} from "../utils/plazoInscripcion";
 
 function Estrella({ off = false }: { off?: boolean }) {
   return (
@@ -119,7 +120,7 @@ export default function PanelBailarin() {
   );
 
   const concursosAbiertos = useMemo(
-    () => concursos.filter((c) => c.estado === "PUBLICADO").slice(0, 2),
+    () => concursos.filter((c) => concursoTieneInscripcionesAbiertas(c)).slice(0, 2),
     [concursos]
   );
 
@@ -195,38 +196,53 @@ export default function PanelBailarin() {
                 {pendientes.length === 0 ? (
                   <p className="empty">No tienes solicitudes pendientes.</p>
                 ) : (
-                  pendientes.map((solicitud) => (
-                    <div className="ep-row" key={solicitud.id}>
-                      <div className="pair">
-                        <div className="avatar">
-                          {iniciales(solicitud.solicitanteNombre)}
+                  pendientes.map((solicitud) => {
+                    const puedeAceptar = concursoTieneInscripcionesAbiertas({
+                      fechaInicio: solicitud.fechaInicio,
+                      estado: solicitud.estadoConcurso,
+                    });
+
+                    return (
+                      <div className="ep-row" key={solicitud.id}>
+                        <div className="pair">
+                          <div className="avatar">
+                            {iniciales(solicitud.solicitanteNombre)}
+                          </div>
+                          <div>
+                            <b>{solicitud.solicitanteNombre} quiere bailar contigo</b>
+                            <small>
+                              {solicitud.concursoNombre} · {solicitud.categoriaNombre} ·{" "}
+                              vence {formatearFecha(solicitud.fechaVencimiento)}
+                            </small>
+                            {!puedeAceptar && (
+                              <small>
+                                El plazo para aceptar terminó el{" "}
+                                {formatearFecha(
+                                  calcularFechaLimiteInscripcion(solicitud.fechaInicio)
+                                )}; comunícate con el administrador.
+                              </small>
+                            )}
+                          </div>
                         </div>
-                        <div>
-                          <b>{solicitud.solicitanteNombre} quiere bailar contigo</b>
-                          <small>
-                            {solicitud.concursoNombre} · {solicitud.categoriaNombre} ·{" "}
-                            vence {formatearFecha(solicitud.fechaVencimiento)}
-                          </small>
+                        <div className="btns">
+                          <button
+                            className="btn sm"
+                            disabled={accionId === solicitud.id || !puedeAceptar}
+                            onClick={() => responder(solicitud.id, true)}
+                          >
+                            Aceptar
+                          </button>
+                          <button
+                            className="btn sm ghost"
+                            disabled={accionId === solicitud.id}
+                            onClick={() => responder(solicitud.id, false)}
+                          >
+                            Rechazar
+                          </button>
                         </div>
                       </div>
-                      <div className="btns">
-                        <button
-                          className="btn sm"
-                          disabled={accionId === solicitud.id}
-                          onClick={() => responder(solicitud.id, true)}
-                        >
-                          Aceptar
-                        </button>
-                        <button
-                          className="btn sm ghost"
-                          disabled={accionId === solicitud.id}
-                          onClick={() => responder(solicitud.id, false)}
-                        >
-                          Rechazar
-                        </button>
-                      </div>
-                    </div>
-                  ))
+                    );
+                  })
                 )}
               </section>
 

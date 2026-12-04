@@ -9,6 +9,7 @@ import {
   inscripcionesService,
   TipoDocumento,
 } from "../services/api";
+import {calcularFechaLimiteInscripcion,concursoTieneInscripcionesAbiertas,} from "../utils/plazoInscripcion";
 
 type Alerta = { tipo: "error" | "exito"; texto: string } | null;
 
@@ -41,6 +42,9 @@ export default function SolicitarInscripcion() {
   const [enviando, setEnviando] = useState(false);
   const [alerta, setAlerta] = useState<Alerta>(null);
   const [enviada, setEnviada] = useState(false);
+  const inscripcionesAbiertas = concurso
+    ? concursoTieneInscripcionesAbiertas(concurso)
+    : false;
 
   useEffect(() => {
     let activo = true;
@@ -99,6 +103,18 @@ export default function SolicitarInscripcion() {
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setAlerta(null);
+
+    if (!concurso || !concursoTieneInscripcionesAbiertas(concurso)) {
+      setAlerta({
+        tipo: "error",
+        texto: concurso && concurso.estado === "PUBLICADO"
+          ? `El plazo de inscripción terminó el ${formatearFecha(
+              calcularFechaLimiteInscripcion(concurso.fechaInicio)
+            )}. Comunícate con el administrador.`
+          : "Este concurso no está abierto para inscripciones.",
+      });
+      return;
+    }
 
     if (!categoriaId) {
       setAlerta({ tipo: "error", texto: "Selecciona una categoría." });
@@ -191,9 +207,13 @@ export default function SolicitarInscripcion() {
               </div>
             )}
 
-            {concurso.estado !== "PUBLICADO" && (
+            {!inscripcionesAbiertas && (
               <div className="mb-5 rounded-btn border-l-[3px] border-danger bg-blush px-3.5 py-3 text-[13px] text-danger">
-                Este concurso ya no está abierto para inscripciones.
+                {concurso.estado === "PUBLICADO"
+                  ? `El plazo terminó el ${formatearFecha(
+                      calcularFechaLimiteInscripcion(concurso.fechaInicio)
+                    )}. Si necesitas inscribirte, comunícate con el administrador.`
+                  : "Este concurso ya no está abierto para inscripciones."}
               </div>
             )}
 
@@ -381,7 +401,7 @@ export default function SolicitarInscripcion() {
                   <button
                     type="submit"
                     disabled={
-                      enviando || !pareja || !categoriaId || concurso.estado !== "PUBLICADO"
+                      enviando || !pareja || !categoriaId || !inscripcionesAbiertas
                     }
                     className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-btn bg-primary px-5 py-3 text-sm font-semibold text-white transition hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-60"
                   >

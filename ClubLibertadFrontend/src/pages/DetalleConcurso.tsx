@@ -2,6 +2,10 @@ import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ArrowLeft, CalendarDays, MapPin, Users } from "lucide-react";
 import { Concurso, authService, concursosService } from "../services/api";
+import {
+  calcularFechaLimiteInscripcion,
+  concursoTieneInscripcionesAbiertas,
+} from "../utils/plazoInscripcion";
 
 const formatearFecha = (fecha?: string) => {
   if (!fecha) return "Por definir";
@@ -19,6 +23,9 @@ export default function DetalleConcurso() {
   const [error, setError] = useState<string | null>(null);
 
   const autenticado = Boolean(authService.obtenerToken());
+  const inscripcionesAbiertas = concurso
+    ? concursoTieneInscripcionesAbiertas(concurso)
+    : false;
 
   useEffect(() => {
     let activo = true;
@@ -82,12 +89,12 @@ export default function DetalleConcurso() {
               )}
               <span
                 className={`absolute left-4 top-4 rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-wide ${
-                  concurso.estado === "PUBLICADO"
+                  inscripcionesAbiertas
                     ? "bg-[#EAF5EF] text-success"
                     : "bg-surface text-ink-muted"
                 }`}
               >
-                {concurso.estado === "PUBLICADO" ? "Inscripciones abiertas" : "Concurso cerrado"}
+                {inscripcionesAbiertas ? "Inscripciones abiertas" : "Inscripciones cerradas"}
               </span>
             </div>
 
@@ -154,12 +161,16 @@ export default function DetalleConcurso() {
               <aside className="h-fit rounded-card border border-line bg-surface p-5 shadow-sm2">
                 <h3 className="mb-2 font-display text-lg font-bold text-ink">Inscripción</h3>
                 <p className="mb-4 text-[13px] leading-relaxed text-ink-muted">
-                  {concurso.estado === "PUBLICADO"
+                  {inscripcionesAbiertas
                     ? "Inscríbete con tu pareja y espera su confirmación para completar el registro."
-                    : "Este concurso ya cerró sus inscripciones."}
+                    : concurso.estado === "PUBLICADO"
+                      ? `El plazo terminó el ${formatearFecha(
+                          calcularFechaLimiteInscripcion(concurso.fechaInicio)
+                        )}. Si necesitas inscribirte, comunícate con el administrador.`
+                      : "Este concurso ya cerró sus inscripciones."}
                 </p>
 
-                {concurso.estado !== "PUBLICADO" ? (
+                {!inscripcionesAbiertas ? (
                   <button
                     type="button"
                     disabled
