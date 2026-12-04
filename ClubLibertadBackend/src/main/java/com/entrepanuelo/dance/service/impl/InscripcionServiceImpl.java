@@ -269,10 +269,12 @@ public class InscripcionServiceImpl implements InscripcionService {
 
     private void actualizarVencidas(List<Inscripcion> inscripciones) {
         LocalDateTime ahora = LocalDateTime.now();
+        LocalDate hoy = LocalDate.now(ZONA_HORARIA_PERU);
 
         for (Inscripcion inscripcion : inscripciones) {
             if (inscripcion.getEstado() == EstadoInscripcion.PENDIENTE
-                    && inscripcion.getFechaVencimiento().isBefore(ahora)) {
+                    && (inscripcion.getFechaVencimiento().isBefore(ahora)
+                    || !inscripcion.getConcurso().getFechaInicio().isAfter(hoy))) {
                 inscripcion.setEstado(EstadoInscripcion.VENCIDA);
                 inscripcionRepository.save(inscripcion);
             }

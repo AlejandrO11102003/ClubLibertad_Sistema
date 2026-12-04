@@ -3,10 +3,13 @@ package com.entrepanuelo.dance.repository;
 import com.entrepanuelo.dance.entity.Inscripcion;
 import com.entrepanuelo.dance.entity.enums.EstadoInscripcion;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -53,6 +56,23 @@ public interface InscripcionRepository extends JpaRepository<Inscripcion, Long> 
     );
 
     long countByEstado(EstadoInscripcion estado);
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("""
+            update Inscripcion i
+            set i.estado = :estadoVencida
+            where i.estado = :estadoPendiente
+              and (
+                    i.fechaVencimiento < :ahora
+                 or i.concurso.fechaInicio <= :fechaActual
+              )
+            """)
+    int vencerPendientes(
+            @Param("estadoPendiente") EstadoInscripcion estadoPendiente,
+            @Param("estadoVencida") EstadoInscripcion estadoVencida,
+            @Param("ahora") LocalDateTime ahora,
+            @Param("fechaActual") LocalDate fechaActual
+    );
 
     List<Inscripcion> findTop5ByOrderByFechaSolicitudDesc();
 
