@@ -16,6 +16,7 @@ import com.entrepanuelo.dance.exception.BusinessException;
 import com.entrepanuelo.dance.exception.ForbiddenException;
 import com.entrepanuelo.dance.exception.ResourceNotFoundException;
 import com.entrepanuelo.dance.repository.ConcursoRepository;
+import com.entrepanuelo.dance.repository.ConcursoCategoriaRepository;
 import com.entrepanuelo.dance.repository.InscripcionRepository;
 import com.entrepanuelo.dance.repository.UsuarioRepository;
 import com.entrepanuelo.dance.service.InscripcionService;
@@ -42,6 +43,7 @@ public class InscripcionServiceImpl implements InscripcionService {
 
     private final InscripcionRepository inscripcionRepository;
     private final ConcursoRepository concursoRepository;
+    private final ConcursoCategoriaRepository concursoCategoriaRepository;
     private final UsuarioRepository usuarioRepository;
     private final NotificacionService notificacionService;
 
@@ -55,9 +57,8 @@ public class InscripcionServiceImpl implements InscripcionService {
 
         validarInscripcionesAbiertas(concurso);
 
-        ConcursoCategoria asignacion = concurso.getCategorias().stream()
-                .filter(cc -> cc.getCategoria().getId().equals(request.getCategoriaId()))
-                .findFirst()
+        ConcursoCategoria asignacion = concursoCategoriaRepository.buscarParaInscripcion(
+                        concurso.getId(), request.getCategoriaId())
                 .orElseThrow(() -> new BusinessException(
                         "La categoría seleccionada no pertenece al concurso"));
 
@@ -91,6 +92,8 @@ public class InscripcionServiceImpl implements InscripcionService {
         validarSinInscripcionActiva(
                 concurso.getId(), asignacion.getCategoria().getId(), pareja.getId(),
                 "Tu pareja ya tiene una inscripción activa en esta categoría");
+
+        validarCupoDisponible(asignacion);
 
         LocalDateTime ahora = LocalDateTime.now();
 
@@ -264,6 +267,23 @@ public class InscripcionServiceImpl implements InscripcionService {
 
         if (activas > 0) {
             throw new BusinessException(mensaje);
+        }
+    }
+
+    private void validarCupoDisponible(ConcursoCategoria asignacion) {
+        Integer cupo = asignacion.getCupo();
+        if (cupo == null) {
+            return;
+        }
+
+        long inscripcionesActivas = inscripcionRepository.contarActivasPorCategoria(
+                asignacion.getConcurso().getId(),
+                asignacion.getCategoria().getId(),
+                ESTADOS_ACTIVOS);
+
+        if (inscripcionesActivas >= cupo) {
+            throw new BusinessException(
+                    "Se alcanzó el cupo máximo de parejas para esta categoría");
         }
     }
 

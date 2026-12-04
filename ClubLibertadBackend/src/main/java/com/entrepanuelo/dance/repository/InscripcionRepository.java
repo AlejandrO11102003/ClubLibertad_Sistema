@@ -93,6 +93,18 @@ public interface InscripcionRepository extends JpaRepository<Inscripcion, Long> 
     );
 
     @Query("""
+            select count(i) from Inscripcion i
+            where i.concurso.id = :concursoId
+              and i.categoria.id = :categoriaId
+              and i.estado in :estados
+            """)
+    long contarActivasPorCategoria(
+            @Param("concursoId") Long concursoId,
+            @Param("categoriaId") Long categoriaId,
+            @Param("estados") Collection<EstadoInscripcion> estados
+    );
+
+    @Query("""
             select i from Inscripcion i
             where i.concurso.id = :concursoId
               and i.categoria.id = :categoriaId
