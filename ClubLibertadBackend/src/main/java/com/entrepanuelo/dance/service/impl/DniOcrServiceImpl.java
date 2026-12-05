@@ -1,5 +1,6 @@
 package com.entrepanuelo.dance.service.impl;
 
+import com.entrepanuelo.dance.dto.auth.DniOcrResponse;
 import com.entrepanuelo.dance.exception.BusinessException;
 import com.entrepanuelo.dance.service.DniOcrService;
 import org.springframework.beans.factory.annotation.Value;
@@ -38,6 +39,8 @@ public class DniOcrServiceImpl implements DniOcrService {
     private static final Pattern FECHA_PATTERN = Pattern.compile(
             "(?<!\\d)(\\d{1,2})(?:\\s*[/.-]\\s*|\\s+)(\\d{1,2})(?:\\s*[/.-]\\s*|\\s+)(\\d{4})(?!\\d)");
     private static final Pattern ANIO_PATTERN = Pattern.compile("(?<!\\d)(\\d{4})(?!\\d)");
+    private static final Pattern DNI_NUMERO_PATTERN = Pattern.compile(
+            "(?i)\\bDNI\\b[^\\d\\r\\n]{0,20}((?:\\d[\\s-]*){8})(?:\\d)?");
     private static final ZoneId ZONA_PERU = ZoneId.of("America/Lima");
 
     private final String comandoTesseract;
@@ -48,9 +51,12 @@ public class DniOcrServiceImpl implements DniOcrService {
     }
 
     @Override
-    public int detectarAnioNacimiento(MultipartFile imagen) {
+    public DniOcrResponse analizarDni(MultipartFile imagen, String numeroIngresado) {
         if (imagen == null || imagen.isEmpty()) {
             throw new BusinessException("Selecciona una foto del DNI para continuar.");
+        }
+        if (numeroIngresado == null || !numeroIngresado.matches("\\d{8}")) {
+            throw new BusinessException("Ingresa un DNI válido de 8 dígitos.");
         }
         if (imagen.getSize() > MAX_BYTES) {
             throw new BusinessException("La imagen del DNI no puede superar los 5 MB.");
@@ -65,7 +71,9 @@ public class DniOcrServiceImpl implements DniOcrService {
 
         validarImagen(contenido);
         String texto = ejecutarOcr(contenido);
-        return extraerAnioNacimiento(texto);
+        String numeroDetectado = extraerNumeroDni(texto);
+        int anioNacimiento = extraerAnioNacimiento(texto);
+        return new DniOcrResponse(numeroDetectado.equals(numeroIngresado), anioNacimiento);
     }
 
     private void validarImagen(byte[] contenido) {
@@ -123,7 +131,7 @@ public class DniOcrServiceImpl implements DniOcrService {
             if (!proceso.waitFor(20, TimeUnit.SECONDS)) {
                 proceso.destroyForcibly();
                 throw new BusinessException(
-                        "La lectura demoró demasiado. Toma una foto más clara y vuelve a intentar.");
+                        "El OCR superó el límite de tiempo. Inténtalo nuevamente; si persiste, el servicio de lectura está demorando.");
             }
 
             String texto = salida.get(2, TimeUnit.SECONDS);
@@ -145,6 +153,28 @@ public class DniOcrServiceImpl implements DniOcrService {
         } finally {
             lectorSalida.shutdownNow();
         }
+    }
+
+    private String extraerNumeroDni(String texto) {
+        String[] lineas = texto.split("\\R");
+        for (int indice = 0; indice < lineas.length; indice++) {
+            if (!normalizar(lineas[indice]).contains("dni")) {
+                continue;
+            }
+
+            String contexto = lineas[indice]
+                    + (indice + 1 < lineas.length ? " " + lineas[indice + 1] : "");
+            Matcher matcher = DNI_NUMERO_PATTERN.matcher(contexto);
+            if (matcher.find()) {
+                String numero = matcher.group(1).replaceAll("\\D", "");
+                if (numero.length() >= 8) {
+                    return numero.substring(0, 8);
+                }
+            }
+        }
+
+        throw new BusinessException(
+                "No pudimos leer los 8 dígitos que aparecen junto a la palabra DNI. Toma otra foto.");
     }
 
     private int extraerAnioNacimiento(String texto) {

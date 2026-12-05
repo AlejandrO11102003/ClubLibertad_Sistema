@@ -561,10 +561,17 @@ export const authService = {
     });
   },
 
-  async detectarAnioNacimientoDni(imagen: File): Promise<{ anioNacimiento: number }> {
+  async detectarAnioNacimientoDni(
+    imagen: File,
+    numeroDni: string
+  ): Promise<{ documentoCoincide: boolean; anioNacimiento: number }> {
     const formData = new FormData();
     formData.append("imagen", imagen);
-    return apiUpload<{ anioNacimiento: number }>("/auth/dni/ocr", formData);
+    formData.append("numeroDni", numeroDni);
+    return apiUpload<{ documentoCoincide: boolean; anioNacimiento: number }>(
+      "/auth/dni/ocr",
+      formData
+    );
   },
 
   async me(): Promise<Perfil> {

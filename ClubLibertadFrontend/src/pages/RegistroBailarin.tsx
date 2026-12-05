@@ -130,7 +130,17 @@ export default function RegistroBailarin() {
     setAnioNacimientoDni(null);
     setAnioNacimientoConfirmado(false);
     try {
-      const resultado = await authService.detectarAnioNacimientoDni(imagenDni);
+      const resultado = await authService.detectarAnioNacimientoDni(
+        imagenDni,
+        form.dni.trim()
+      );
+      if (!resultado.documentoCoincide) {
+        setImagenDni(null);
+        setErrorOcr(
+          "El número de la foto no coincide con el ingresado. Verifica el DNI o selecciona otra foto."
+        );
+        return;
+      }
       setAnioNacimientoDni(resultado.anioNacimiento);
     } catch (err: any) {
       setErrorOcr(
@@ -444,6 +454,7 @@ export default function RegistroBailarin() {
                     placeholder={form.tipoDocumento === "DNI" ? "12345678" : "ABC123456"}
                     value={form.dni}
                     onChange={handleDniChange}
+                    disabled={procesandoOcr || cargando}
                     className={`${inputBase} ${
                       errores.dni ? "border-danger !bg-blush" : "border-line focus:border-primary"
                     }`}
@@ -469,7 +480,7 @@ export default function RegistroBailarin() {
                       }`}
                     />
                     <p className="mt-1 text-xs text-ink-muted">
-                      JPG o PNG, máximo 5 MB. La imagen se procesa para leer el año y no se guarda.
+                      JPG o PNG, máximo 5 MB. Se verifica el número junto a “DNI” y se lee el año; la imagen no se guarda.
                     </p>
                     {imagenDni && (
                       <p className="mt-1 break-all text-xs text-ink">
@@ -489,11 +500,15 @@ export default function RegistroBailarin() {
                     {anioNacimientoDni !== null && (
                       <div className="mt-3 rounded-btn border border-line bg-white p-3 text-sm">
                         {anioNacimientoConfirmado ? (
-                          <p className="font-medium text-success">
-                            Año confirmado: {anioNacimientoDni}
-                          </p>
+                          <div className="font-medium text-success">
+                            <p>El número del DNI coincide con la foto.</p>
+                            <p>Año confirmado: {anioNacimientoDni}</p>
+                          </div>
                         ) : (
                           <>
+                            <p className="mb-1 font-medium text-success">
+                              El número del DNI coincide con la foto.
+                            </p>
                             <p className="mb-2 text-ink">
                               Detectamos el año <strong>{anioNacimientoDni}</strong>. ¿Es correcto?
                             </p>
