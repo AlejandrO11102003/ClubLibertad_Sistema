@@ -8,11 +8,15 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
+import java.awt.image.BufferedImage;
 import javax.imageio.ImageIO;
 import javax.imageio.ImageReader;
 import javax.imageio.stream.ImageInputStream;
 import javax.imageio.stream.MemoryCacheImageInputStream;
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -21,7 +25,9 @@ import java.text.Normalizer;
 import java.time.DateTimeException;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
@@ -38,6 +44,8 @@ public class DniOcrServiceImpl implements DniOcrService {
 
     private static final long MAX_BYTES = 5L * 1024 * 1024;
     private static final long MAX_PIXELS = 20_000_000L;
+    private static final long PAGE_OCR_TIMEOUT_SECONDS = 45;
+    private static final long NUMBER_OCR_TIMEOUT_SECONDS = 10;
     private static final Pattern FECHA_PATTERN = Pattern.compile(
             "(?<!\\d)(\\d{1,2})(?:\\s*[/.-]\\s*|\\s+)(\\d{1,2})(?:\\s*[/.-]\\s*|\\s+)(\\d{4})(?!\\d)");
     private static final Pattern ANIO_PATTERN = Pattern.compile("(?<!\\d)(\\d{4})(?!\\d)");
@@ -71,12 +79,15 @@ public class DniOcrServiceImpl implements DniOcrService {
         }
 
         validarImagen(contenido);
+        String numeroDetectado = extraerNumeroDniRojo(contenido);
         long inicioOcr = System.nanoTime();
-        String texto = ejecutarOcr(contenido);
+        String texto = ejecutarOcr(contenido, false);
         log.info("DNI OCR finalizado (elapsedMs={}, outputCharacters={})",
                 (System.nanoTime() - inicioOcr) / 1_000_000,
                 texto.length());
-        String numeroDetectado = extraerNumeroDni(texto);
+        if (numeroDetectado == null) {
+            numeroDetectado = extraerNumeroDni(texto);
+        }
         int anioNacimiento = extraerAnioNacimiento(texto);
         log.info("DNI OCR campos reconocidos (numeroDigits={}, birthYearDetected=true)",
                 numeroDetectado.length());
@@ -111,12 +122,20 @@ public class DniOcrServiceImpl implements DniOcrService {
         }
     }
 
-    private String ejecutarOcr(byte[] contenido) {
+    private String ejecutarOcr(byte[] contenido, boolean soloDigitos) {
+        List<String> comando = new ArrayList<>(List.of(
+                comandoTesseract, "stdin", "stdout", "-l", "spa"));
+        if (soloDigitos) {
+            comando.addAll(List.of(
+                    "--psm", "7", "-c", "tessedit_char_whitelist=0123456789"));
+        } else {
+            comando.addAll(List.of("--psm", "6"));
+        }
+
         Process proceso;
         try {
-            proceso = new ProcessBuilder(
-                    comandoTesseract, "stdin", "stdout", "-l", "spa", "--psm", "6")
-                    .redirectErrorStream(true)
+            proceso = new ProcessBuilder(comando)
+                    .redirectError(ProcessBuilder.Redirect.DISCARD)
                     .start();
         } catch (IOException ex) {
             log.error("No se pudo iniciar el proceso Tesseract", ex);
@@ -136,9 +155,14 @@ public class DniOcrServiceImpl implements DniOcrService {
                 entrada.write(contenido);
             }
 
-            if (!proceso.waitFor(20, TimeUnit.SECONDS)) {
+            long timeout = soloDigitos
+                    ? NUMBER_OCR_TIMEOUT_SECONDS
+                    : PAGE_OCR_TIMEOUT_SECONDS;
+            if (!proceso.waitFor(timeout, TimeUnit.SECONDS)) {
                 proceso.destroyForcibly();
-                log.warn("DNI OCR agotó el límite de tiempo (timeoutSeconds=20)");
+                log.warn("DNI OCR agotó el límite de tiempo (numericOnly={}, timeoutSeconds={})",
+                        soloDigitos,
+                        timeout);
                 throw new BusinessException(
                         "El OCR superó el límite de tiempo. Inténtalo nuevamente; si persiste, el servicio de lectura está demorando.");
             }
@@ -163,6 +187,144 @@ public class DniOcrServiceImpl implements DniOcrService {
         } finally {
             lectorSalida.shutdownNow();
         }
+    }
+
+    private String extraerNumeroDniRojo(byte[] contenido) {
+        BufferedImage imagen;
+        try {
+            imagen = ImageIO.read(new ByteArrayInputStream(contenido));
+        } catch (IOException ex) {
+            log.warn("No se pudo preparar la región de números rojos para OCR");
+            return null;
+        }
+        if (imagen == null) {
+            return null;
+        }
+
+        int inicioX = imagen.getWidth() * 45 / 100;
+        int limiteY = imagen.getHeight() * 60 / 100;
+        int[] pixelesRojosPorFila = new int[limiteY];
+        int pixelesRojos = 0;
+        for (int y = 0; y < limiteY; y++) {
+            for (int x = inicioX; x < imagen.getWidth(); x++) {
+                if (esRojo(imagen.getRGB(x, y))) {
+                    pixelesRojosPorFila[y]++;
+                    pixelesRojos++;
+                }
+            }
+        }
+
+        if (pixelesRojos < 15) {
+            log.info("Región superior derecha sin suficientes píxeles rojos (redPixels={})",
+                    pixelesRojos);
+            return null;
+        }
+
+        int altoBanda = Math.max(12, imagen.getHeight() / 12);
+        altoBanda = Math.min(altoBanda, limiteY);
+        int[] sumaAcumulada = new int[limiteY + 1];
+        for (int y = 0; y < limiteY; y++) {
+            sumaAcumulada[y + 1] = sumaAcumulada[y] + pixelesRojosPorFila[y];
+        }
+
+        int inicioBanda = 0;
+        int maxPixelesBanda = 0;
+        for (int y = 0; y + altoBanda <= limiteY; y++) {
+            int pixelesBanda = sumaAcumulada[y + altoBanda] - sumaAcumulada[y];
+            if (pixelesBanda > maxPixelesBanda) {
+                maxPixelesBanda = pixelesBanda;
+                inicioBanda = y;
+            }
+        }
+        if (maxPixelesBanda < 15) {
+            return null;
+        }
+
+        int minX = imagen.getWidth();
+        int minY = inicioBanda + altoBanda;
+        int maxX = -1;
+        int maxY = inicioBanda;
+        for (int y = inicioBanda; y < inicioBanda + altoBanda; y++) {
+            for (int x = inicioX; x < imagen.getWidth(); x++) {
+                if (esRojo(imagen.getRGB(x, y))) {
+                    minX = Math.min(minX, x);
+                    minY = Math.min(minY, y);
+                    maxX = Math.max(maxX, x);
+                    maxY = Math.max(maxY, y);
+                }
+            }
+        }
+
+        int padding = Math.max(3, (maxY - minY + 1) / 2);
+        minX = Math.max(inicioX, minX - padding);
+        maxX = Math.min(imagen.getWidth() - 1, maxX + padding);
+        minY = Math.max(0, minY - padding);
+        maxY = Math.min(limiteY - 1, maxY + padding);
+
+        int anchoRecorte = maxX - minX + 1;
+        int altoRecorte = maxY - minY + 1;
+        if (anchoRecorte < 20 || altoRecorte < 4) {
+            return null;
+        }
+
+        BufferedImage mascara = new BufferedImage(
+                anchoRecorte, altoRecorte, BufferedImage.TYPE_BYTE_BINARY);
+        for (int y = minY; y <= maxY; y++) {
+            for (int x = minX; x <= maxX; x++) {
+                mascara.setRGB(x - minX, y - minY,
+                        esRojo(imagen.getRGB(x, y)) ? 0xFF000000 : 0xFFFFFFFF);
+            }
+        }
+
+        int escala = Math.max(2, Math.min(6, 64 / altoRecorte));
+        BufferedImage ampliada = new BufferedImage(
+                anchoRecorte * escala, altoRecorte * escala, BufferedImage.TYPE_BYTE_BINARY);
+        Graphics2D graficos = ampliada.createGraphics();
+        try {
+            graficos.setRenderingHint(
+                    RenderingHints.KEY_INTERPOLATION,
+                    RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
+            graficos.drawImage(
+                    mascara, 0, 0, ampliada.getWidth(), ampliada.getHeight(), null);
+        } finally {
+            graficos.dispose();
+        }
+
+        byte[] recorte;
+        try (ByteArrayOutputStream salida = new ByteArrayOutputStream()) {
+            if (!ImageIO.write(ampliada, "png", salida)) {
+                return null;
+            }
+            recorte = salida.toByteArray();
+        } catch (IOException ex) {
+            log.warn("No se pudo preparar el recorte de números rojos para OCR");
+            return null;
+        }
+
+        try {
+            String resultado = ejecutarOcr(recorte, true);
+            String digitos = resultado.replaceAll("\\D", "");
+            log.info("OCR de región roja terminado (redPixels={}, cropWidth={}, cropHeight={}, digitCount={})",
+                    maxPixelesBanda,
+                    anchoRecorte,
+                    altoRecorte,
+                    digitos.length());
+            return digitos.length() >= 8 ? digitos.substring(0, 8) : null;
+        } catch (BusinessException ex) {
+            log.warn("Falló OCR de la región roja; se intentará reconocer la etiqueta DNI");
+            return null;
+        }
+    }
+
+    private boolean esRojo(int color) {
+        int rojo = (color >> 16) & 0xFF;
+        int verde = (color >> 8) & 0xFF;
+        int azul = color & 0xFF;
+        return rojo >= 75
+                && rojo - verde >= 35
+                && rojo - azul >= 25
+                && rojo > verde * 1.2
+                && rojo > azul * 1.15;
     }
 
     private String extraerNumeroDni(String texto) {
