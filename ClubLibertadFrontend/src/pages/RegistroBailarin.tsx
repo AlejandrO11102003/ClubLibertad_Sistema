@@ -103,6 +103,7 @@ export default function RegistroBailarin() {
     const imagen = e.currentTarget.files?.[0] ?? null;
     e.currentTarget.value = "";
     limpiarOcrDni();
+    setForm((prev) => ({ ...prev, dni: "" }));
 
     if (!imagen) {
       return;
@@ -130,21 +131,16 @@ export default function RegistroBailarin() {
     setAnioNacimientoDni(null);
     setAnioNacimientoConfirmado(false);
     try {
-      const resultado = await authService.detectarAnioNacimientoDni(
-        imagenDni,
-        form.dni.trim()
-      );
-      if (!resultado.documentoCoincide) {
-        setImagenDni(null);
-        setErrorOcr(
-          "El número de la foto no coincide con el ingresado. Verifica el DNI o selecciona otra foto."
-        );
+      const resultado = await authService.detectarAnioNacimientoDni(imagenDni);
+      if (!/^\d{8}$/.test(resultado.numeroDni)) {
+        setErrorOcr("No se detectaron exactamente 8 dígitos. Toma otra foto frontal del DNI.");
         return;
       }
+      setForm((prev) => ({ ...prev, dni: resultado.numeroDni }));
       setAnioNacimientoDni(resultado.anioNacimiento);
     } catch (err: any) {
       setErrorOcr(
-        err?.message || "No se pudo leer la fecha. Toma otra foto e inténtalo nuevamente."
+        err?.message || "No se pudo leer el DNI. Toma otra foto e inténtalo nuevamente."
       );
     } finally {
       setProcesandoOcr(false);
@@ -442,23 +438,43 @@ export default function RegistroBailarin() {
                     <option value="DNI">DNI</option>
                     <option value="CE">Carné de Extranjería</option>
                   </select>
-                  <label htmlFor="dni" className="mb-1.5 block text-[13px] font-medium text-ink">
-                    Número de documento <span className="text-primary">*</span>
-                  </label>
-                  <input
-                    id="dni"
-                    name="dni"
-                    type="text"
-                    inputMode={form.tipoDocumento === "DNI" ? "numeric" : "text"}
-                    maxLength={form.tipoDocumento === "DNI" ? 8 : 20}
-                    placeholder={form.tipoDocumento === "DNI" ? "12345678" : "ABC123456"}
-                    value={form.dni}
-                    onChange={handleDniChange}
-                    disabled={procesandoOcr || cargando}
-                    className={`${inputBase} ${
-                      errores.dni ? "border-danger !bg-blush" : "border-line focus:border-primary"
-                    }`}
-                  />
+                  {form.tipoDocumento === "DNI" ? (
+                    <>
+                      <label htmlFor="dni" className="mb-1.5 block text-[13px] font-medium text-ink">
+                        Número de DNI <span className="text-primary">*</span>
+                      </label>
+                      <input
+                        id="dni"
+                        type="text"
+                        inputMode="numeric"
+                        value={form.dni}
+                        placeholder="Se detectará al leer la foto"
+                        readOnly
+                        className={`${inputBase} ${
+                          errores.dni ? "border-danger !bg-blush" : "border-line"
+                        }`}
+                      />
+                    </>
+                  ) : (
+                    <>
+                      <label htmlFor="dni" className="mb-1.5 block text-[13px] font-medium text-ink">
+                        Número de documento <span className="text-primary">*</span>
+                      </label>
+                      <input
+                        id="dni"
+                        name="dni"
+                        type="text"
+                        inputMode="text"
+                        maxLength={20}
+                        placeholder="ABC123456"
+                        value={form.dni}
+                        onChange={handleDniChange}
+                        className={`${inputBase} ${
+                          errores.dni ? "border-danger !bg-blush" : "border-line focus:border-primary"
+                        }`}
+                      />
+                    </>
+                  )}
                   {errores.dni && <p className="mt-1 text-xs text-danger">{errores.dni}</p>}
                 </div>
 
@@ -480,7 +496,7 @@ export default function RegistroBailarin() {
                       }`}
                     />
                     <p className="mt-1 text-xs text-ink-muted">
-                      JPG o PNG, máximo 5 MB. Se verifica el número junto a “DNI” y se lee el año; la imagen no se guarda.
+                      JPG o PNG, máximo 5 MB. Se detectan el número junto a “DNI” y el año; la imagen no se guarda.
                     </p>
                     {imagenDni && (
                       <p className="mt-1 break-all text-xs text-ink">
@@ -494,20 +510,22 @@ export default function RegistroBailarin() {
                         disabled={procesandoOcr || cargando}
                         className="mt-2 rounded-btn bg-primary px-3 py-2 text-sm font-semibold text-white disabled:opacity-60"
                       >
-                        {procesandoOcr ? "Leyendo DNI…" : "Leer año de nacimiento"}
+                        {procesandoOcr
+                          ? "Leyendo DNI…"
+                          : "Leer número y año de nacimiento"}
                       </button>
                     )}
                     {anioNacimientoDni !== null && (
                       <div className="mt-3 rounded-btn border border-line bg-white p-3 text-sm">
                         {anioNacimientoConfirmado ? (
                           <div className="font-medium text-success">
-                            <p>El número del DNI coincide con la foto.</p>
+                            <p>Número de DNI detectado automáticamente.</p>
                             <p>Año confirmado: {anioNacimientoDni}</p>
                           </div>
                         ) : (
                           <>
                             <p className="mb-1 font-medium text-success">
-                              El número del DNI coincide con la foto.
+                              Número de DNI detectado automáticamente.
                             </p>
                             <p className="mb-2 text-ink">
                               Detectamos el año <strong>{anioNacimientoDni}</strong>. ¿Es correcto?
@@ -531,6 +549,7 @@ export default function RegistroBailarin() {
                                 type="button"
                                 onClick={() => {
                                   limpiarOcrDni();
+                                  setForm((prev) => ({ ...prev, dni: "" }));
                                   setErrorOcr("Toma una foto más clara y vuelve a seleccionarla.");
                                 }}
                                 className="rounded-btn border border-line px-3 py-2 font-semibold text-ink"

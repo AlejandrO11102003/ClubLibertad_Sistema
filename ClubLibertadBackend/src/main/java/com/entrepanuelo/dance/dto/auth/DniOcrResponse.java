@@ -1,4 +1,4 @@
 package com.entrepanuelo.dance.dto.auth;
 
-public record DniOcrResponse(boolean documentoCoincide, int anioNacimiento) {
+public record DniOcrResponse(String numeroDni, int anioNacimiento) {
 }

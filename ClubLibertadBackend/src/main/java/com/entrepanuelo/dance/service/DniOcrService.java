@@ -5,5 +5,5 @@ import org.springframework.web.multipart.MultipartFile;
 
 public interface DniOcrService {
 
-    DniOcrResponse analizarDni(MultipartFile imagen, String numeroIngresado);
+    DniOcrResponse analizarDni(MultipartFile imagen);
 }

@@ -113,7 +113,7 @@ cd ClubLibertadBackend
 
 El backend Docker instala Tesseract y los datos de idioma español automáticamente. Si ejecutas el backend directamente en Windows, instala Tesseract con el idioma español disponible y asegúrate de que `tesseract` esté en `PATH`; si no, configura `TESSERACT_COMMAND` con la ruta del ejecutable.
 
-La foto se procesa en memoria para extraer el año de nacimiento; no se guarda en la base de datos ni en la carpeta de archivos subidos.
+La foto se procesa en memoria para extraer el número del DNI y el año de nacimiento; el número se completa automáticamente en el formulario. La imagen no se guarda en la base de datos ni en la carpeta de archivos subidos.
 
 ### Cuentas de prueba
 

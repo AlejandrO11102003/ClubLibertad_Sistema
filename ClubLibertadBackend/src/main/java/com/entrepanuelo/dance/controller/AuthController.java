@@ -63,11 +63,10 @@ public class AuthController {
     }
 
     @PostMapping(value = "/dni/ocr", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    @Operation(summary = "Verificar el número y detectar el año de nacimiento de un DNI")
+    @Operation(summary = "Detectar el número y el año de nacimiento de un DNI")
     public ResponseEntity<ApiResponse<DniOcrResponse>> detectarAnioNacimientoDni(
-            @RequestParam("imagen") MultipartFile imagen,
-            @RequestParam("numeroDni") String numeroDni) {
-        DniOcrResponse resultado = dniOcrService.analizarDni(imagen, numeroDni);
+            @RequestParam("imagen") MultipartFile imagen) {
+        DniOcrResponse resultado = dniOcrService.analizarDni(imagen);
         return ResponseEntity.ok(ApiResponse.ok(
                 "DNI leído correctamente",
                 resultado));
