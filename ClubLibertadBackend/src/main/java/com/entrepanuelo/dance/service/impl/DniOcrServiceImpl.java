@@ -12,6 +12,7 @@ import javax.imageio.stream.ImageInputStream;
 import javax.imageio.stream.MemoryCacheImageInputStream;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.text.Normalizer;
@@ -20,7 +21,12 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.Iterator;
 import java.util.Locale;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -30,7 +36,8 @@ public class DniOcrServiceImpl implements DniOcrService {
     private static final long MAX_BYTES = 5L * 1024 * 1024;
     private static final long MAX_PIXELS = 20_000_000L;
     private static final Pattern FECHA_PATTERN = Pattern.compile(
-            "(?<!\\d)(\\d{1,2})\\s*[/.-]\\s*(\\d{1,2})\\s*[/.-]\\s*(\\d{4})(?!\\d)");
+            "(?<!\\d)(\\d{1,2})(?:\\s*[/.-]\\s*|\\s+)(\\d{1,2})(?:\\s*[/.-]\\s*|\\s+)(\\d{4})(?!\\d)");
+    private static final Pattern ANIO_PATTERN = Pattern.compile("(?<!\\d)(\\d{4})(?!\\d)");
     private static final ZoneId ZONA_PERU = ZoneId.of("America/Lima");
 
     private final String comandoTesseract;
@@ -101,7 +108,14 @@ public class DniOcrServiceImpl implements DniOcrService {
                     "El servicio de lectura del DNI no está disponible. Inténtalo más tarde.");
         }
 
+        ExecutorService lectorSalida = Executors.newSingleThreadExecutor();
         try {
+            Future<String> salida = lectorSalida.submit(() -> {
+                try (InputStream stream = proceso.getInputStream()) {
+                    return new String(stream.readAllBytes(), StandardCharsets.UTF_8);
+                }
+            });
+
             try (OutputStream entrada = proceso.getOutputStream()) {
                 entrada.write(contenido);
             }
@@ -112,7 +126,7 @@ public class DniOcrServiceImpl implements DniOcrService {
                         "La lectura demoró demasiado. Toma una foto más clara y vuelve a intentar.");
             }
 
-            String texto = new String(proceso.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+            String texto = salida.get(2, TimeUnit.SECONDS);
             if (proceso.exitValue() != 0) {
                 throw new BusinessException(
                         "No se pudo procesar la imagen. Toma otra foto del DNI e inténtalo nuevamente.");
@@ -125,6 +139,11 @@ public class DniOcrServiceImpl implements DniOcrService {
             Thread.currentThread().interrupt();
             proceso.destroyForcibly();
             throw new BusinessException("La lectura se interrumpió. Inténtalo nuevamente.");
+        } catch (ExecutionException | TimeoutException ex) {
+            proceso.destroyForcibly();
+            throw new BusinessException("No se pudo completar la lectura. Inténtalo nuevamente.");
+        } finally {
+            lectorSalida.shutdownNow();
         }
     }
 
@@ -151,6 +170,14 @@ public class DniOcrServiceImpl implements DniOcrService {
                     }
                 } catch (DateTimeException | NumberFormatException ignored) {
                     // Ignora fechas mal reconocidas por el OCR y continúa buscando.
+                }
+            }
+
+            Matcher anioMatcher = ANIO_PATTERN.matcher(contexto);
+            while (anioMatcher.find()) {
+                int anio = Integer.parseInt(anioMatcher.group(1));
+                if (anio >= 1900 && anio <= anioActual) {
+                    return anio;
                 }
             }
         }

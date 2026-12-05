@@ -471,6 +471,11 @@ export default function RegistroBailarin() {
                     <p className="mt-1 text-xs text-ink-muted">
                       JPG o PNG, máximo 5 MB. La imagen se procesa para leer el año y no se guarda.
                     </p>
+                    {imagenDni && (
+                      <p className="mt-1 break-all text-xs text-ink">
+                        Archivo seleccionado: <span className="font-medium">{imagenDni.name}</span>
+                      </p>
+                    )}
                     {imagenDni && anioNacimientoDni === null && (
                       <button
                         type="button"
