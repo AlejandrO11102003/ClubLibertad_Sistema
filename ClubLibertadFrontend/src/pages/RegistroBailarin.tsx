@@ -48,8 +48,20 @@ export default function RegistroBailarin() {
 
   const [verPassword, setVerPassword] = useState(false);
   const [cargando, setCargando] = useState(false);
+  const [procesandoOcr, setProcesandoOcr] = useState(false);
+  const [imagenDni, setImagenDni] = useState<File | null>(null);
+  const [anioNacimientoDni, setAnioNacimientoDni] = useState<number | null>(null);
+  const [anioNacimientoConfirmado, setAnioNacimientoConfirmado] = useState(false);
+  const [errorOcr, setErrorOcr] = useState("");
   const [alerta, setAlerta] = useState<Alerta>(null);
   const [errores, setErrores] = useState<Record<string, string>>({});
+
+  const limpiarOcrDni = () => {
+    setImagenDni(null);
+    setAnioNacimientoDni(null);
+    setAnioNacimientoConfirmado(false);
+    setErrorOcr("");
+  };
 
   const handleChange = (
     e: ChangeEvent<HTMLInputElement | HTMLSelectElement>
@@ -77,12 +89,55 @@ export default function RegistroBailarin() {
       ? e.target.value.replace(/\D/g, "").slice(0, 8)
       : e.target.value.replace(/[^A-Za-z0-9]/g, "").slice(0, 20).toUpperCase();
     setForm((prev) => ({ ...prev, dni: documento }));
+    limpiarOcrDni();
     if (errores.dni) {
       setErrores((prev) => {
         const nuevos = { ...prev };
         delete nuevos.dni;
         return nuevos;
       });
+    }
+  };
+
+  const handleImagenDniChange = (e: ChangeEvent<HTMLInputElement>) => {
+    const imagen = e.currentTarget.files?.[0] ?? null;
+    e.currentTarget.value = "";
+    limpiarOcrDni();
+
+    if (!imagen) {
+      return;
+    }
+    if (!["image/jpeg", "image/png"].includes(imagen.type)) {
+      setErrorOcr("Elige una imagen JPG o PNG.");
+      return;
+    }
+    if (imagen.size > 5 * 1024 * 1024) {
+      setErrorOcr("La imagen no puede superar los 5 MB.");
+      return;
+    }
+
+    setImagenDni(imagen);
+  };
+
+  const handleDetectarAnioDni = async () => {
+    if (!imagenDni) {
+      setErrorOcr("Selecciona una foto del DNI.");
+      return;
+    }
+
+    setProcesandoOcr(true);
+    setErrorOcr("");
+    setAnioNacimientoDni(null);
+    setAnioNacimientoConfirmado(false);
+    try {
+      const resultado = await authService.detectarAnioNacimientoDni(imagenDni);
+      setAnioNacimientoDni(resultado.anioNacimiento);
+    } catch (err: any) {
+      setErrorOcr(
+        err?.message || "No se pudo leer la fecha. Toma otra foto e inténtalo nuevamente."
+      );
+    } finally {
+      setProcesandoOcr(false);
     }
   };
 
@@ -103,7 +158,11 @@ export default function RegistroBailarin() {
         : "El Carné de Extranjería debe tener entre 6 y 20 caracteres alfanuméricos.";
     }
 
-    if (!form.fechaNacimiento) {
+    if (form.tipoDocumento === "DNI") {
+      if (anioNacimientoDni === null || !anioNacimientoConfirmado) {
+        err.fechaNacimiento = "Lee y confirma el año de nacimiento de tu DNI.";
+      }
+    } else if (!form.fechaNacimiento) {
       err.fechaNacimiento = "Ingresa tu fecha de nacimiento.";
     } else {
       const anio = new Date(form.fechaNacimiento).getFullYear();
@@ -159,13 +218,21 @@ export default function RegistroBailarin() {
       return;
     }
 
+    const anioNacimiento = form.tipoDocumento === "DNI"
+      ? anioNacimientoDni
+      : new Date(form.fechaNacimiento).getFullYear();
+    if (anioNacimiento === null) {
+      setAlerta({ tipo: "error", texto: "Confirma el año de nacimiento antes de continuar." });
+      return;
+    }
+
     setCargando(true);
     setAlerta(null);
 
     const payload: RegistroBailarinRequest = {
       tipoDocumento: form.tipoDocumento,
       dni: form.dni.trim(),
-      anioNacimiento: new Date(form.fechaNacimiento).getFullYear(),
+      anioNacimiento,
       password: form.password,
       nombre: form.nombres.trim(),
       apellido: form.apellidos.trim(),
@@ -351,7 +418,9 @@ export default function RegistroBailarin() {
                         ...prev,
                         tipoDocumento: e.target.value as TipoDocumento,
                         dni: "",
+                        fechaNacimiento: "",
                       }));
+                      limpiarOcrDni();
                       setErrores((prev) => {
                         const next = { ...prev };
                         delete next.dni;
@@ -382,28 +451,105 @@ export default function RegistroBailarin() {
                   {errores.dni && <p className="mt-1 text-xs text-danger">{errores.dni}</p>}
                 </div>
 
-                {/* Fecha de nacimiento */}
-                <div>
-                  <label htmlFor="fechaNacimiento" className="mb-1.5 block text-[13px] font-medium text-ink">
-                    Fecha de nacimiento <span className="text-primary">*</span>
-                  </label>
-                  <input
-                    id="fechaNacimiento"
-                    name="fechaNacimiento"
-                    type="date"
-                    max={new Date().toISOString().split("T")[0]}
-                    value={form.fechaNacimiento}
-                    onChange={handleChange}
-                    className={`${inputBase} ${
-                      errores.fechaNacimiento
-                        ? "border-danger !bg-blush"
-                        : "border-line focus:border-primary"
-                    }`}
-                  />
-                  {errores.fechaNacimiento && (
-                    <p className="mt-1 text-xs text-danger">{errores.fechaNacimiento}</p>
-                  )}
-                </div>
+                {form.tipoDocumento === "DNI" ? (
+                  <div>
+                    <label htmlFor="imagenDni" className="mb-1.5 block text-[13px] font-medium text-ink">
+                      Foto del DNI <span className="text-primary">*</span>
+                    </label>
+                    <input
+                      id="imagenDni"
+                      type="file"
+                      accept="image/jpeg,image/png"
+                      onChange={handleImagenDniChange}
+                      disabled={procesandoOcr || cargando}
+                      className={`${inputBase} ${
+                        errores.fechaNacimiento
+                          ? "border-danger !bg-blush"
+                          : "border-line focus:border-primary"
+                      }`}
+                    />
+                    <p className="mt-1 text-xs text-ink-muted">
+                      JPG o PNG, máximo 5 MB. La imagen se procesa para leer el año y no se guarda.
+                    </p>
+                    {imagenDni && anioNacimientoDni === null && (
+                      <button
+                        type="button"
+                        onClick={handleDetectarAnioDni}
+                        disabled={procesandoOcr || cargando}
+                        className="mt-2 rounded-btn bg-primary px-3 py-2 text-sm font-semibold text-white disabled:opacity-60"
+                      >
+                        {procesandoOcr ? "Leyendo DNI…" : "Leer año de nacimiento"}
+                      </button>
+                    )}
+                    {anioNacimientoDni !== null && (
+                      <div className="mt-3 rounded-btn border border-line bg-white p-3 text-sm">
+                        {anioNacimientoConfirmado ? (
+                          <p className="font-medium text-success">
+                            Año confirmado: {anioNacimientoDni}
+                          </p>
+                        ) : (
+                          <>
+                            <p className="mb-2 text-ink">
+                              Detectamos el año <strong>{anioNacimientoDni}</strong>. ¿Es correcto?
+                            </p>
+                            <div className="flex flex-wrap gap-2">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setAnioNacimientoConfirmado(true);
+                                  setErrores((prev) => {
+                                    const next = { ...prev };
+                                    delete next.fechaNacimiento;
+                                    return next;
+                                  });
+                                }}
+                                className="rounded-btn bg-success px-3 py-2 font-semibold text-white"
+                              >
+                                Sí, es correcto
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  limpiarOcrDni();
+                                  setErrorOcr("Toma una foto más clara y vuelve a seleccionarla.");
+                                }}
+                                className="rounded-btn border border-line px-3 py-2 font-semibold text-ink"
+                              >
+                                No, tomar otra foto
+                              </button>
+                            </div>
+                          </>
+                        )}
+                      </div>
+                    )}
+                    {errorOcr && <p className="mt-1 text-xs text-danger">{errorOcr}</p>}
+                    {errores.fechaNacimiento && (
+                      <p className="mt-1 text-xs text-danger">{errores.fechaNacimiento}</p>
+                    )}
+                  </div>
+                ) : (
+                  <div>
+                    <label htmlFor="fechaNacimiento" className="mb-1.5 block text-[13px] font-medium text-ink">
+                      Fecha de nacimiento <span className="text-primary">*</span>
+                    </label>
+                    <input
+                      id="fechaNacimiento"
+                      name="fechaNacimiento"
+                      type="date"
+                      max={new Date().toISOString().split("T")[0]}
+                      value={form.fechaNacimiento}
+                      onChange={handleChange}
+                      className={`${inputBase} ${
+                        errores.fechaNacimiento
+                          ? "border-danger !bg-blush"
+                          : "border-line focus:border-primary"
+                      }`}
+                    />
+                    {errores.fechaNacimiento && (
+                      <p className="mt-1 text-xs text-danger">{errores.fechaNacimiento}</p>
+                    )}
+                  </div>
+                )}
 
                 {/* Nombres */}
                 <div>

@@ -109,6 +109,12 @@ cd ClubLibertadBackend
 - API: `http://localhost:8080`
 - Swagger: `http://localhost:8080/swagger-ui.html`
 
+### Lectura del DNI durante el registro
+
+El backend Docker instala Tesseract y los datos de idioma español automáticamente. Si ejecutas el backend directamente en Windows, instala Tesseract con el idioma español disponible y asegúrate de que `tesseract` esté en `PATH`; si no, configura `TESSERACT_COMMAND` con la ruta del ejecutable.
+
+La foto se procesa en memoria para extraer el año de nacimiento; no se guarda en la base de datos ni en la carpeta de archivos subidos.
+
 ### Cuentas de prueba
 
 | DNI | Contraseña | Rol |
