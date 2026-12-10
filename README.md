@@ -2,6 +2,8 @@
 
 Proyecto con backend Spring Boot (`ClubLibertadBackend`), frontend React (`ClubLibertadFrontend`) y base de datos PostgreSQL en Docker.
 
+Para consultar los módulos, reglas de negocio y requisitos funcionales documentados, revisa [DOCUMENTACION_FUNCIONAL.md](./DOCUMENTACION_FUNCIONAL.md).
+
 ## Requisitos
 
 - Docker Desktop
@@ -111,7 +113,7 @@ cd ClubLibertadBackend
 
 ### Lectura del DNI durante el registro
 
-El backend Docker instala Tesseract y los datos de idioma español automáticamente. Si ejecutas el backend directamente en Windows, instala Tesseract con el idioma español disponible y asegúrate de que `tesseract` esté en `PATH`; si no, configura `TESSERACT_COMMAND` con la ruta del ejecutable.
+El backend Docker instala Tesseract y los datos de idioma inglés (`eng`) automáticamente. Si ejecutas el backend directamente en Windows, instala Tesseract con `eng` disponible y asegúrate de que `tesseract` esté en `PATH`; si no, configura `TESSERACT_COMMAND` con la ruta del ejecutable.
 
 La foto se procesa en memoria para extraer el número del DNI y el año de nacimiento; el número se completa automáticamente en el formulario. La imagen no se guarda en la base de datos ni en la carpeta de archivos subidos.
 
