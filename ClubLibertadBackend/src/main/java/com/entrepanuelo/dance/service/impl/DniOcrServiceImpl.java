@@ -90,9 +90,10 @@ public class DniOcrServiceImpl implements DniOcrService {
 
             validarImagen(contenido, requestId);
             BufferedImage imagenProcesada = leerImagen(contenido, requestId);
-            String numeroRojo = extraerNumeroDniRojo(imagenProcesada, requestId);
-            log.info("DNI_OCR id={} stage=RED_NUMBER event=RESULT found={}",
-                    requestId, numeroRojo != null);
+            String numeroCasilla = extraerNumeroDniCasillaSuperiorDerecha(
+                    imagenProcesada, requestId);
+            log.info("DNI_OCR id={} stage=GRID_CELL_2_NUMBER event=RESULT found={}",
+                    requestId, numeroCasilla != null);
 
             BufferedImage recorteMrz = recortarMrz(imagenProcesada, requestId);
             String textoMrz = ejecutarOcr(
@@ -105,21 +106,21 @@ public class DniOcrServiceImpl implements DniOcrService {
             String numeroMrz = extraerNumeroDniMrz(textoMrz, requestId);
             log.info("DNI_OCR id={} stage=MRZ_NUMBER event=RESULT found={}",
                     requestId, numeroMrz != null);
-            String numeroDetectado = numeroRojo != null ? numeroRojo : numeroMrz;
+            String numeroDetectado = numeroCasilla != null ? numeroCasilla : numeroMrz;
 
             if (numeroDetectado == null) {
                 log.warn("DNI_OCR id={} stage=NUMBER_MATCH event=FAILED reason=not_found", requestId);
                 throw new BusinessException(
-                        "No pudimos leer el número del DNI. Toma una foto frontal, horizontal y completa.");
+                        "No pudimos leer el número. Recorta el DNI completo, sin cortar sus bordes, y vuelve a intentarlo.");
             }
-            if (numeroRojo != null && numeroMrz != null && !numeroRojo.equals(numeroMrz)) {
+            if (numeroCasilla != null && numeroMrz != null && !numeroCasilla.equals(numeroMrz)) {
                 log.warn("DNI_OCR id={} stage=NUMBER_MATCH event=FAILED reason=values_disagree",
                         requestId);
                 throw new BusinessException(
                         "La lectura del número no fue consistente. Toma otra foto frontal del DNI.");
             }
             log.info("DNI_OCR id={} stage=NUMBER_MATCH event=SUCCESS source={}",
-                    requestId, numeroRojo != null ? "red_print" : "mrz");
+                    requestId, numeroCasilla != null ? "grid_cell_2" : "mrz");
 
             int anioNacimiento = extraerAnioNacimientoMrz(textoMrz, requestId);
             log.info("DNI_OCR id={} stage=RESPONSE event=SUCCESS numberDigits={} birthYearFound=true elapsedMs={}",
@@ -271,147 +272,62 @@ public class DniOcrServiceImpl implements DniOcrService {
         }
     }
 
-    private String extraerNumeroDniRojo(BufferedImage imagen, String requestId) {
-        int inicioX = imagen.getWidth() * 50 / 100;
-        int limiteX = imagen.getWidth() * 95 / 100;
-        int inicioY = imagen.getHeight() * 15 / 100;
-        int limiteY = imagen.getHeight() * 33 / 100;
-        int altoRegion = limiteY - inicioY;
-        if (inicioX >= limiteX || inicioY >= limiteY) {
-            log.warn("DNI_OCR id={} stage=RED_SCAN event=FAILED reason=invalid_roi", requestId);
+    private String extraerNumeroDniCasillaSuperiorDerecha(
+            BufferedImage imagen, String requestId) {
+        int x = imagen.getWidth() / 2;
+        int ancho = imagen.getWidth() - x;
+        int alto = imagen.getHeight() / 6;
+        if (ancho < 1 || alto < 1) {
+            log.warn("DNI_OCR id={} stage=GRID_CELL_2_CROP event=FAILED reason=image_too_small width={} height={}",
+                    requestId, imagen.getWidth(), imagen.getHeight());
             return null;
         }
-        log.info("DNI_OCR id={} stage=RED_SCAN event=START roiX={} roiY={} roiWidth={} roiHeight={}",
-                requestId, inicioX, inicioY, limiteX - inicioX, altoRegion);
-        int[] pixelesRojosPorFila = new int[altoRegion];
-        int pixelesRojos = 0;
-        for (int y = inicioY; y < limiteY; y++) {
-            for (int x = inicioX; x < limiteX; x++) {
-                if (esRojo(imagen.getRGB(x, y))) {
-                    pixelesRojosPorFila[y - inicioY]++;
-                    pixelesRojos++;
-                }
-            }
-        }
-
-        if (pixelesRojos < 15) {
-            log.info("DNI_OCR id={} stage=RED_SCAN event=NO_PIXELS redPixelCount={} minimum=15",
-                    requestId, pixelesRojos);
-            return null;
-        }
-
-        int altoBanda = Math.max(12, imagen.getHeight() / 24);
-        altoBanda = Math.min(altoBanda, altoRegion);
-        int[] sumaAcumulada = new int[altoRegion + 1];
-        for (int y = 0; y < altoRegion; y++) {
-            sumaAcumulada[y + 1] = sumaAcumulada[y] + pixelesRojosPorFila[y];
-        }
-
-        int inicioBanda = 0;
-        int maxPixelesBanda = 0;
-        for (int y = 0; y + altoBanda <= altoRegion; y++) {
-            int pixelesBanda = sumaAcumulada[y + altoBanda] - sumaAcumulada[y];
-            if (pixelesBanda > maxPixelesBanda) {
-                maxPixelesBanda = pixelesBanda;
-                inicioBanda = y;
-            }
-        }
-        if (maxPixelesBanda < 15) {
-            log.info("DNI_OCR id={} stage=RED_SCAN event=NO_DENSE_BAND redPixelCount={} minimum=15",
-                    requestId, maxPixelesBanda);
-            return null;
-        }
-
-        int minX = limiteX;
-        int minY = inicioY + inicioBanda + altoBanda;
-        int maxX = -1;
-        int maxY = inicioY + inicioBanda;
-        for (int y = inicioY + inicioBanda; y < inicioY + inicioBanda + altoBanda; y++) {
-            for (int x = inicioX; x < limiteX; x++) {
-                if (esRojo(imagen.getRGB(x, y))) {
-                    minX = Math.min(minX, x);
-                    minY = Math.min(minY, y);
-                    maxX = Math.max(maxX, x);
-                    maxY = Math.max(maxY, y);
-                }
-            }
-        }
-
-        int padding = Math.max(3, (maxY - minY + 1) / 2);
-        int paddingX = Math.max(padding, imagen.getWidth() / 24);
-        minX = Math.max(inicioX, minX - paddingX);
-        maxX = Math.min(limiteX - 1, maxX + paddingX);
-        minY = Math.max(inicioY, minY - padding);
-        maxY = Math.min(limiteY - 1, maxY + padding);
-
-        int anchoRecorte = maxX - minX + 1;
-        int altoRecorte = maxY - minY + 1;
-        if (anchoRecorte < 20 || altoRecorte < 4) {
-            log.info("DNI_OCR id={} stage=RED_CROP event=REJECTED reason=crop_too_small width={} height={}",
-                    requestId, anchoRecorte, altoRecorte);
-            return null;
-        }
-        log.info("DNI_OCR id={} stage=RED_CROP event=READY x={} y={} width={} height={} redPixelCount={} bandRedPixelCount={}",
-                requestId, minX, minY, anchoRecorte, altoRecorte, pixelesRojos, maxPixelesBanda);
-
-        BufferedImage mascara = new BufferedImage(anchoRecorte, altoRecorte, BufferedImage.TYPE_BYTE_GRAY);
-        for (int y = minY; y <= maxY; y++) {
-            for (int x = minX; x <= maxX; x++) {
-                mascara.setRGB(x - minX, y - minY, esRojo(imagen.getRGB(x, y))
-                        ? 0xFF000000
-                        : 0xFFFFFFFF);
-            }
-        }
-
-        int escala = Math.max(3, Math.min(8, 72 / altoRecorte));
-        BufferedImage ampliada = new BufferedImage(
-                anchoRecorte * escala, altoRecorte * escala, BufferedImage.TYPE_BYTE_GRAY);
-        Graphics2D graficos = ampliada.createGraphics();
-        try {
-            graficos.setRenderingHint(
-                    RenderingHints.KEY_INTERPOLATION,
-                    RenderingHints.VALUE_INTERPOLATION_BICUBIC);
-            graficos.setRenderingHint(
-                    RenderingHints.KEY_RENDERING,
-                    RenderingHints.VALUE_RENDER_QUALITY);
-            graficos.drawImage(
-                    mascara, 0, 0, ampliada.getWidth(), ampliada.getHeight(), null);
-        } finally {
-            graficos.dispose();
-        }
-
+        int escala = alto < 80 ? 4 : alto < 120 ? 3 : 2;
+        BufferedImage casilla = imagen.getSubimage(x, 0, ancho, alto);
+        BufferedImage ampliada = ampliarEnGrises(casilla, escala);
+        log.info("DNI_OCR id={} stage=GRID_CELL_2_CROP event=READY column=2 row=1 x={} y=0 width={} height={} scale={} grid=2x6",
+                requestId, x, ancho, alto, escala);
         try {
             String resultado = ejecutarOcr(
-                    codificarPng(ampliada, requestId, "RED_OCR"),
+                    codificarPng(ampliada, requestId, "GRID_CELL_2_OCR"),
                     7,
                     DIGIT_CHARACTERS,
                     OCR_TIMEOUT_SECONDS,
                     requestId,
-                    "RED_OCR");
+                    "GRID_CELL_2_OCR");
             String digitos = resultado.replaceAll("\\D", "");
-            log.info("DNI_OCR id={} stage=RED_PARSE event=COMPLETE digitCount={} eightDigitsFound={}",
+            log.info("DNI_OCR id={} stage=GRID_CELL_2_PARSE event=COMPLETE digitCount={} eightDigitsFound={}",
                     requestId, digitos.length(), digitos.length() >= 8);
             return digitos.length() >= 8 ? digitos.substring(0, 8) : null;
         } catch (BusinessException ex) {
-            log.warn("DNI_OCR id={} stage=RED_OCR event=FALLBACK_TO_MRZ", requestId);
+            log.warn("DNI_OCR id={} stage=GRID_CELL_2_OCR event=FALLBACK_TO_MRZ", requestId);
             return null;
         }
     }
 
     private BufferedImage recortarMrz(BufferedImage imagen, String requestId) {
-        int x = imagen.getWidth() * 10 / 100;
-        int y = imagen.getHeight() * 63 / 100;
-        int ancho = imagen.getWidth() * 80 / 100;
-        int alto = imagen.getHeight() * 13 / 100;
-        int escala = 2;
+        int x = imagen.getWidth() * 3 / 100;
+        int y = imagen.getHeight() * 68 / 100;
+        int ancho = imagen.getWidth() * 94 / 100;
+        int alto = imagen.getHeight() * 16 / 100;
+        int escala = alto < 80 ? 4 : alto < 120 ? 3 : 2;
         if (ancho < 1 || alto < 1) {
             log.warn("DNI_OCR id={} stage=MRZ_CROP event=FAILED reason=image_too_small width={} height={}",
                     requestId, imagen.getWidth(), imagen.getHeight());
             throw new BusinessException("La imagen del DNI tiene una resolución demasiado baja.");
         }
         BufferedImage regionMrz = imagen.getSubimage(x, y, ancho, alto);
+        BufferedImage ampliada = ampliarEnGrises(regionMrz, escala);
+        log.info("DNI_OCR id={} stage=MRZ_CROP event=READY x={} y={} width={} height={} scale={} targetLines=2",
+                requestId, x, y, ancho, alto, escala);
+        return ampliada;
+    }
+
+    private BufferedImage ampliarEnGrises(BufferedImage imagen, int escala) {
         BufferedImage ampliada = new BufferedImage(
-                ancho * escala, alto * escala, BufferedImage.TYPE_BYTE_GRAY);
+                imagen.getWidth() * escala,
+                imagen.getHeight() * escala,
+                BufferedImage.TYPE_BYTE_GRAY);
         Graphics2D graficos = ampliada.createGraphics();
         try {
             graficos.setRenderingHint(
@@ -421,12 +337,10 @@ public class DniOcrServiceImpl implements DniOcrService {
                     RenderingHints.KEY_RENDERING,
                     RenderingHints.VALUE_RENDER_QUALITY);
             graficos.drawImage(
-                    regionMrz, 0, 0, ampliada.getWidth(), ampliada.getHeight(), null);
+                    imagen, 0, 0, ampliada.getWidth(), ampliada.getHeight(), null);
         } finally {
             graficos.dispose();
         }
-        log.info("DNI_OCR id={} stage=MRZ_CROP event=READY x={} y={} width={} height={} scale={} targetLines=2",
-                requestId, x, y, ancho, alto, escala);
         return ampliada;
     }
 
@@ -445,17 +359,6 @@ public class DniOcrServiceImpl implements DniOcrService {
             log.error("DNI_OCR id={} stage={} event=PNG_ENCODING_FAILED", requestId, stage, ex);
             throw new BusinessException("No se pudo preparar la imagen para su lectura.");
         }
-    }
-
-    private boolean esRojo(int color) {
-        int rojo = (color >> 16) & 0xFF;
-        int verde = (color >> 8) & 0xFF;
-        int azul = color & 0xFF;
-        return rojo >= 65
-                && rojo - verde >= 15
-                && rojo - azul >= 10
-                && rojo > verde * 1.08
-                && rojo > azul * 1.05;
     }
 
     private String extraerNumeroDniMrz(String textoMrz, String requestId) {

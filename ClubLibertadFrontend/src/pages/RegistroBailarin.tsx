@@ -496,7 +496,8 @@ export default function RegistroBailarin() {
                       }`}
                     />
                     <p className="mt-1 text-xs text-ink-muted">
-                      JPG o PNG, máximo 5 MB. Se detectan el número junto a “DNI” y el año; la imagen no se guarda.
+                      JPG o PNG, máximo 5 MB. Recorta o encuadra el DNI completo para que ocupe casi toda la imagen, sin cortar sus bordes.
+                      Debe estar horizontal y nítido. Se lee el número de la casilla superior derecha y el año de nacimiento; la imagen no se guarda.
                     </p>
                     {imagenDni && (
                       <p className="mt-1 break-all text-xs text-ink">
