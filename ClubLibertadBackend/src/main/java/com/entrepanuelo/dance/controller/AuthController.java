@@ -1,28 +1,21 @@
 package com.entrepanuelo.dance.controller;
 
-
-
 import com.entrepanuelo.dance.dto.ApiResponse;
 import com.entrepanuelo.dance.dto.auth.AuthResponse;
-import com.entrepanuelo.dance.dto.auth.DniOcrResponse;
+import com.entrepanuelo.dance.dto.auth.ForgotPasswordRequest;
 import com.entrepanuelo.dance.dto.auth.LoginRequest;
 import com.entrepanuelo.dance.dto.auth.RegisterRequest;
+import com.entrepanuelo.dance.dto.auth.ResetPasswordRequest;
 import com.entrepanuelo.dance.dto.auth.UsuarioResponse;
 import com.entrepanuelo.dance.service.AuthService;
-import com.entrepanuelo.dance.service.DniOcrService;
-import com.entrepanuelo.dance.dto.auth.ForgotPasswordRequest;
-import com.entrepanuelo.dance.dto.auth.ResetPasswordRequest;
 import com.entrepanuelo.dance.service.PasswordResetService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.MediaType;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -33,7 +26,6 @@ public class AuthController {
 
     private final AuthService authService;
     private final PasswordResetService passwordResetService;
-    private final DniOcrService dniOcrService;
 
     @PostMapping("/forgot-password")
     public ResponseEntity<ApiResponse<String>> forgotPassword(
@@ -60,16 +52,6 @@ public class AuthController {
         return ResponseEntity
                 .status(HttpStatus.CREATED)
                 .body(ApiResponse.ok("Registro exitoso", response));
-    }
-
-    @PostMapping(value = "/dni/ocr", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    @Operation(summary = "Detectar el número y el año de nacimiento de un DNI")
-    public ResponseEntity<ApiResponse<DniOcrResponse>> detectarAnioNacimientoDni(
-            @RequestParam("imagen") MultipartFile imagen) {
-        DniOcrResponse resultado = dniOcrService.analizarDni(imagen);
-        return ResponseEntity.ok(ApiResponse.ok(
-                "DNI leído correctamente",
-                resultado));
     }
 
     @PostMapping("/login")

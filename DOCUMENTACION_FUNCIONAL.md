@@ -2,8 +2,6 @@
 
 > **Estado del documento:** inventario de comportamiento observado en el código fuente del proyecto. No reemplaza pruebas de aceptación ni constituye una certificación de que todos los escenarios funcionen en producción.
 >
-> **Estado particular del OCR de DNI:** el flujo está implementado parcialmente, pero los logs compartidos el 9 de diciembre de 2026 muestran que todavía no reconoce de manera confiable el DNI y puede tardar demasiado. Se documenta como una función pendiente de validación y estabilización, no como una función operativa confirmada.
-
 ## 1. Propósito del sistema
 
 ClubLibertad, presentado también como **Entre Pañuelos**, es una plataforma para gestionar bailarines, concursos de marinera, parejas e inscripciones, resultados oficiales, trayectoria competitiva, logros, anuncios y funciones administrativas.
@@ -45,7 +43,6 @@ La aplicación permite que el público consulte concursos, categorías, resultad
 | Base de datos | PostgreSQL | Cuentas, perfiles, concursos, inscripciones, resultados y demás datos del dominio. |
 | Migraciones | Flyway | Evolución versionada del esquema de la base de datos. |
 | Autenticación | JWT y BCrypt | Sesiones sin estado y almacenamiento de contraseñas como hash. |
-| OCR | Tesseract con idioma inglés (`eng`) dentro del Dockerfile del backend | Lectura local de recortes del DNI durante el registro. |
 | Archivos de anuncios | Sistema de archivos bajo `UPLOADS_DIR` | Persistencia de flyers de anuncios. |
 | Contenedores | Docker Compose | Ejecución conjunta del frontend, backend y PostgreSQL. |
 
@@ -66,16 +63,13 @@ Los siguientes requisitos describen la funcionalidad que el código intenta ofre
 - **RF-007 — Recuperar contraseña:** el usuario solicita un enlace mediante tipo y número de documento. El token tiene expiración configurable, se almacena como hash SHA-256 y solo puede usarse una vez. El envío por correo depende de la configuración SMTP; en modo de desarrollo puede registrarse el enlace en logs.
 - **RF-008 — Verificar salud del backend:** existe una ruta de health check para comprobar que la aplicación responde.
 
-### 4.2 Registro OCR de DNI
+### 4.2 Registro con DNI y CE
 
-- **RF-009 — Subir imagen para lectura:** durante el registro con DNI se puede enviar una imagen JPG o PNG al endpoint OCR. La aplicación limita el tamaño de imagen a 5 MB en la lógica del servicio.
-- **RF-010 — No guardar imagen de DNI:** la imagen se procesa como entrada de la petición y no se utiliza el servicio de persistencia de flyers para guardarla. El backend Docker incorpora Tesseract y los datos de inglés para leer la zona MRZ.
-- **RF-011 — Extraer número y año:** el backend intenta reconocer el número del DNI y el año de nacimiento; el formulario pretende completar automáticamente el número y solicita confirmar el año. El usuario debe recortar/encuadrar el DNI completo antes de subirlo. El número se lee con OCR desde la casilla superior derecha de una cuadrícula de 2 columnas × 6 filas; el año se extrae de un recorte ampliado en escala de grises de las dos primeras líneas MRZ.
-- **RF-012 — Permitir reintento:** si el número o el año no se reconocen, la interfaz permite seleccionar otra imagen e intentar de nuevo.
-- **RF-013 — Mantener flujo CE separado:** el CE continúa registrándose con número y fecha/año ingresados por el usuario; el requisito de OCR aplica al flujo DNI.
-- **Estado de RF-009 a RF-012: [No validado].** Los logs compartidos muestran peticiones que tardaron alrededor de 17–20 segundos, falta de reconocimiento de la etiqueta “DNI” y expiración del límite de OCR. La función no debe considerarse confiable hasta que se compruebe el número, el año, los errores recuperables y el tiempo de respuesta con imágenes reales representativas.
-- **Diagnóstico OCR en Render:** cada solicitud emite eventos `DNI_OCR id=... stage=... event=...`; busca el mismo `id` para recorrer la petición. `IMAGE_VALIDATION` y `IMAGE_DECODE` informan problemas de carga/formato; `GRID_CELL_2_CROP` confirma el recorte de la casilla superior derecha; `GRID_CELL_2_OCR` y `MRZ_OCR` registran inicio, duración, timeout o salida del proceso; `*_PARSE` y `NUMBER_MATCH` muestran si se reconocieron los campos y si coincidieron. Los logs no incluyen el nombre, número, fecha/año de nacimiento ni texto OCR del documento.
-- **Límite funcional:** el OCR es lectura de texto, no comprueba autenticidad del documento, titularidad ni correspondencia biométrica con la persona que se registra.
+- **RF-009 — Ingresar DNI manualmente:** la persona escribe su número de DNI; la aplicación exige exactamente ocho dígitos.
+- **RF-010 — Ingresar año de nacimiento:** para DNI se solicita manualmente un año de cuatro dígitos entre 1900 y el año actual. El registro envía ese año al backend.
+- **RF-011 — Ingresar datos de CE:** para CE se solicita el número alfanumérico y la fecha completa de nacimiento; el registro envía el año correspondiente.
+- **RF-012 — No solicitar fotografía documental:** el registro no solicita ni procesa imágenes del DNI o CE.
+- **RF-013 — Validar datos del documento:** el backend valida el tipo y número de documento y exige un año de nacimiento dentro del rango permitido.
 
 ### 4.3 Concursos y categorías
 
@@ -135,14 +129,11 @@ Los siguientes requisitos describen la funcionalidad que el código intenta ofre
 4. El backend verifica que el par tipo/documento no exista, crea usuario y perfil, y devuelve una respuesta de registro.
 5. La interfaz muestra confirmación y conduce al inicio de sesión.
 
-### 5.2 Registro con DNI y OCR
+### 5.2 Registro con DNI
 
-1. La persona elige DNI y selecciona una imagen JPG o PNG.
-2. La interfaz envía la imagen al endpoint de lectura; el backend valida el archivo y ejecuta Tesseract.
-3. El backend intenta leer el número y el año de nacimiento; la interfaz pretende completar el DNI en modo solo lectura.
-4. La interfaz muestra el año para confirmación. Si es incorrecto o no se detecta, se permite seleccionar otra imagen.
-5. Tras completar y confirmar los datos, se envía el registro JSON normal.
-6. **Resultado pendiente:** este flujo ha fallado en los intentos reportados; no se debe asumir que la etapa 2–4 está operativa hasta su validación.
+1. La persona elige DNI e ingresa manualmente su número de ocho dígitos y año de nacimiento.
+2. Completa los demás datos requeridos y envía el formulario.
+3. La aplicación valida los campos y envía el registro JSON al backend; no se carga una fotografía del documento.
 
 ### 5.3 Invitación y respuesta de pareja
 
@@ -220,7 +211,7 @@ Prefijo general: `/api`. Los endpoints administrativos están bajo `/api/admin` 
 
 | Área | Rutas observadas |
 |---|---|
-| Autenticación | `POST /auth/register`, `POST /auth/login`, `GET /auth/me`, `POST /auth/forgot-password`, `POST /auth/reset-password`, `POST /auth/dni/ocr` (multipart). |
+| Autenticación | `POST /auth/register`, `POST /auth/login`, `GET /auth/me`, `POST /auth/forgot-password`, `POST /auth/reset-password`. |
 | Salud | `GET /health`. |
 | Concursos | `GET /concursos`, `GET /concursos/{id}`; administración CRUD en `/admin/concursos`. |
 | Categorías | `GET /categorias`; administración en `/admin/categorias` con crear/editar/activar. |
@@ -262,7 +253,7 @@ Las migraciones versionadas están en `ClubLibertadBackend/src/main/resources/db
 - **RNF-003 — Integridad:** usar transacciones de base de datos y restricciones/índices para proteger relaciones, estados y unicidad de inscripciones.
 - **RNF-004 — Migraciones:** evolucionar el esquema mediante Flyway y validar el esquema al iniciar el backend.
 - **RNF-005 — Zona horaria:** reglas de fecha límite y vencimiento de concurso deben considerar `America/Lima`.
-- **RNF-006 — Privacidad del DNI:** la foto del DNI no se debe guardar como flyer ni persistir intencionalmente en base de datos. El OCR debe evitar imprimir número, imagen o texto reconocido en logs.
+- **RNF-006 — Privacidad del documento:** el registro no solicita fotografías del DNI o CE; los números de documento y datos de nacimiento no deben imprimirse en logs.
 - **RNF-007 — Archivos de anuncios:** validar formato por contenido real y limitar las imágenes a 5 MB.
 - **RNF-008 — Errores:** responder con mensajes entendibles para errores de negocio, validación, permisos y recursos ausentes.
 - **RNF-009 — Despliegue:** proporcionar ejecución local con Docker Compose y exponer los servicios mediante puertos configurables.
@@ -294,17 +285,14 @@ En configuración local del proyecto, el frontend se publica en el puerto 3000, 
 
 - Backend: Java 17 y Maven Wrapper en `ClubLibertadBackend`.
 - Frontend: Node.js/npm en `ClubLibertadFrontend`.
-- OCR local de DNI: requiere Tesseract con datos del idioma `eng` en el `PATH`, o configurar `TESSERACT_COMMAND`. Docker instala esos paquetes desde el Dockerfile del backend.
 
 ## 12. Limitaciones y asuntos que no deben darse por cumplidos
 
-1. **OCR de DNI:** está en código, pero los logs anteriores al último ajuste reportaron fallos de reconocimiento y tiempos cercanos al límite. La lectura por color/zona y la interpretación de la MRZ son heurísticas; requieren validación con documentos en distintas orientaciones, fondos, iluminación y versiones del DNI. No se debe considerar lista para producción hasta demostrar precisión y rendimiento.
-2. **Validación de edad/categoría:** existen año de nacimiento y límites de edad en datos, pero el flujo de inscripción inspeccionado no comprueba edad contra los límites de categoría.
-3. **Autenticidad de DNI:** el OCR extrae texto; no valida firma, holograma, QR, vigencia ni titularidad.
-4. **CE y OCR:** CE conserva ingreso manual; no se realiza lectura OCR para CE.
-5. **Correo de recuperación:** el envío SMTP solo funciona cuando está configurado y habilitado; la configuración por defecto está desactivada.
-6. **Perfil fotográfico:** el perfil contiene una URL de fotografía; no se debe asumir que existe un flujo completo de carga de foto de perfil sin verificarlo por separado.
-7. **Verificación funcional integral:** esta documentación no afirma que todas las rutas hayan sido probadas en producción; los resultados del OCR informados por el usuario indican explícitamente que ese flujo requiere corrección.
+1. **Validación de edad/categoría:** existen año de nacimiento y límites de edad en datos, pero el flujo de inscripción inspeccionado no comprueba edad contra los límites de categoría.
+2. **Verificación del documento:** el registro valida formato y unicidad del número, pero no verifica autenticidad, vigencia ni titularidad del DNI o CE.
+3. **Correo de recuperación:** el envío SMTP solo funciona cuando está configurado y habilitado; la configuración por defecto está desactivada.
+4. **Perfil fotográfico:** el perfil contiene una URL de fotografía; no se debe asumir que existe un flujo completo de carga de foto de perfil sin verificarlo por separado.
+5. **Verificación funcional integral:** esta documentación no afirma que todas las rutas hayan sido probadas en producción.
 
 ## 13. Archivos de referencia
 
@@ -318,7 +306,6 @@ En configuración local del proyecto, el frontend se publica en el puerto 3000, 
 - [Servicio de inscripción administrativa](./ClubLibertadBackend/src/main/java/com/entrepanuelo/dance/service/impl/AdminInscripcionServiceImpl.java)
 - [Servicio de resultados](./ClubLibertadBackend/src/main/java/com/entrepanuelo/dance/service/impl/ResultadoServiceImpl.java)
 - [Servicio de trayectoria](./ClubLibertadBackend/src/main/java/com/entrepanuelo/dance/service/impl/TrayectoriaServiceImpl.java)
-- [Servicio OCR de DNI](./ClubLibertadBackend/src/main/java/com/entrepanuelo/dance/service/impl/DniOcrServiceImpl.java)
 - [Docker Compose](./docker-compose.yml)
 
 ---

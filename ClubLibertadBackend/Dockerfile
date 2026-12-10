@@ -14,7 +14,7 @@ FROM eclipse-temurin:17-jre
 
 WORKDIR /app
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends curl tesseract-ocr tesseract-ocr-eng \
+    && apt-get install -y --no-install-recommends curl \
     && rm -rf /var/lib/apt/lists/* \
     && mkdir -p /app/uploads
 COPY --from=build /app/target/*.war app.war
