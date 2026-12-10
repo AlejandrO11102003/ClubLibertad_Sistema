@@ -30,6 +30,8 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
 
     List<Usuario> findByRolOrderByCreatedAtDesc(Rol rol);
 
+    List<Usuario> findByRolAndActivoTrueOrderByIdAsc(Rol rol);
+
     @Query("""
             select u from Usuario u left join u.perfil p
             where u.rol = :rol and u.activo = true

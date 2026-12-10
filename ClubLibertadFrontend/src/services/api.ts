@@ -1106,3 +1106,336 @@ export const adminAnunciosService = {
     return apiUpload<ImagenSubida>("/admin/anuncios/imagen", formData);
   },
 };
+
+export type HelpDeskTipoTicket = "INCIDENTE" | "PETICION";
+export type HelpDeskEstadoTicket =
+  | "NUEVO"
+  | "ASIGNADO"
+  | "EN_PROCESO"
+  | "PENDIENTE_USUARIO"
+  | "RESUELTO"
+  | "CERRADO"
+  | "REABIERTO";
+export type HelpDeskPrioridad = "BAJA" | "MEDIA" | "ALTA" | "CRITICA";
+
+export interface HelpDeskCategoria {
+  codigo: string;
+  tipo: HelpDeskTipoTicket;
+  nombre: string;
+  activa: boolean;
+}
+
+export interface HelpDeskTicket {
+  id: number;
+  codigo: string;
+  tipo: HelpDeskTipoTicket;
+  categoria: string;
+  categoriaNombre: string;
+  titulo: string;
+  descripcion: string;
+  estado: HelpDeskEstadoTicket;
+  impacto: "BAJO" | "MEDIO" | "ALTO";
+  urgencia: "BAJA" | "MEDIA" | "ALTA";
+  prioridad: HelpDeskPrioridad;
+  solicitanteId: number;
+  solicitanteNombre: string;
+  asignadoAId?: number;
+  asignadoANombre?: string;
+  concursoId?: number;
+  inscripcionId?: number;
+  problemaId?: number;
+  eventoOrigenId?: number;
+  canal: "WEB" | "ADMIN" | "SISTEMA";
+  fechaCreacion: string;
+  fechaPrimeraRespuesta?: string;
+  fechaResolucion?: string;
+  fechaCierre?: string;
+  fechaLimiteSla?: string;
+  solucionAplicada?: string;
+  creadoAutomaticamente: boolean;
+}
+
+export interface HelpDeskComentario {
+  id: number;
+  autorId: number;
+  autorNombre: string;
+  mensaje: string;
+  interno: boolean;
+  fecha: string;
+}
+
+export interface HelpDeskHistorial {
+  id: number;
+  usuarioId?: number;
+  accion: string;
+  valorAnterior?: string;
+  valorNuevo?: string;
+  detalle?: string;
+  fecha: string;
+}
+
+export interface HelpDeskTicketDetalle {
+  ticket: HelpDeskTicket;
+  comentarios: HelpDeskComentario[];
+  historial: HelpDeskHistorial[];
+}
+
+export interface HelpDeskArticulo {
+  id: number;
+  titulo: string;
+  sintomas: string;
+  causa: string;
+  solucionPasoAPaso: string;
+  categoria: string;
+  problemaId?: number;
+  publicado: boolean;
+  vecesUtilizado: number;
+  autorId?: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface HelpDeskProblema {
+  id: number;
+  codigo: string;
+  titulo: string;
+  descripcion: string;
+  estado: "ABIERTO" | "EN_ANALISIS" | "ERROR_CONOCIDO" | "RESUELTO" | "CERRADO";
+  tipo: "REACTIVO" | "PROACTIVO";
+  causaRaiz?: string;
+  workaround?: string;
+  solucionDefinitiva?: string;
+  fechaApertura: string;
+  fechaCierre?: string;
+  responsableId?: number;
+  responsableNombre?: string;
+}
+
+export interface HelpDeskEvento {
+  id: number;
+  tipo: "INFORMATIVO" | "ADVERTENCIA" | "EXCEPCION";
+  origen: string;
+  modo: "ACTIVO" | "PASIVO";
+  codigo: string;
+  mensaje: string;
+  metricaValor?: number;
+  umbralSuperado: boolean;
+  fecha: string;
+  procesado: boolean;
+  ticketId?: number;
+}
+
+export interface HelpDeskDashboard {
+  ticketsAbiertos: number;
+  ticketsCriticosOAltos: number;
+  ticketsFueraSla: number;
+  eventosPendientes: number;
+  problemasAbiertos: number;
+  articulosPublicados: number;
+}
+
+export interface HelpDeskAgente {
+  id: number;
+  nombre: string;
+}
+
+export const helpDeskService = {
+  async listarCategorias(): Promise<HelpDeskCategoria[]> {
+    return apiFetchData<HelpDeskCategoria[]>("/helpdesk/categorias");
+  },
+
+  async listarArticulos(filtros: { categoria?: string; texto?: string } = {}): Promise<HelpDeskArticulo[]> {
+    const params = new URLSearchParams();
+    if (filtros.categoria) params.set("categoria", filtros.categoria);
+    if (filtros.texto) params.set("texto", filtros.texto);
+    const query = params.toString();
+    return apiFetchData<HelpDeskArticulo[]>(`/helpdesk/conocimiento${query ? `?${query}` : ""}`);
+  },
+
+  async obtenerArticulo(id: number): Promise<HelpDeskArticulo> {
+    return apiFetchData<HelpDeskArticulo>(`/helpdesk/conocimiento/${id}`);
+  },
+
+  async misTickets(): Promise<HelpDeskTicket[]> {
+    return apiFetchData<HelpDeskTicket[]>("/helpdesk/tickets");
+  },
+
+  async obtenerTicket(id: number): Promise<HelpDeskTicketDetalle> {
+    return apiFetchData<HelpDeskTicketDetalle>(`/helpdesk/tickets/${id}`);
+  },
+
+  async crearTicket(data: {
+    tipo: HelpDeskTipoTicket;
+    categoria: string;
+    titulo: string;
+    descripcion: string;
+    impacto: "BAJO" | "MEDIO" | "ALTO";
+    urgencia: "BAJA" | "MEDIA" | "ALTA";
+    concursoId?: number;
+    inscripcionId?: number;
+  }): Promise<HelpDeskTicketDetalle> {
+    return apiFetchData<HelpDeskTicketDetalle>("/helpdesk/tickets", {
+      method: "POST",
+      body: JSON.stringify(data),
+    });
+  },
+
+  async comentarTicket(id: number, mensaje: string): Promise<HelpDeskTicketDetalle> {
+    return apiFetchData<HelpDeskTicketDetalle>(`/helpdesk/tickets/${id}/comentarios`, {
+      method: "POST",
+      body: JSON.stringify({ mensaje, interno: false }),
+    });
+  },
+
+  async reabrirTicket(id: number): Promise<HelpDeskTicketDetalle> {
+    return apiFetchData<HelpDeskTicketDetalle>(`/helpdesk/tickets/${id}/reabrir`, {
+      method: "POST",
+    });
+  },
+};
+
+export const adminHelpDeskService = {
+  async dashboard(): Promise<HelpDeskDashboard> {
+    return apiFetchData<HelpDeskDashboard>("/admin/helpdesk/dashboard");
+  },
+
+  async categorias(): Promise<HelpDeskCategoria[]> {
+    return apiFetchData<HelpDeskCategoria[]>("/admin/helpdesk/categorias");
+  },
+
+  async actualizarCategoria(codigo: string, nombre: string, activa: boolean): Promise<HelpDeskCategoria> {
+    return apiFetchData<HelpDeskCategoria>(`/admin/helpdesk/categorias/${encodeURIComponent(codigo)}`, {
+      method: "PATCH",
+      body: JSON.stringify({ nombre, activa }),
+    });
+  },
+
+  async agentes(): Promise<HelpDeskAgente[]> {
+    return apiFetchData<HelpDeskAgente[]>("/admin/helpdesk/agentes");
+  },
+
+  async tickets(filtros: {
+    estado?: string;
+    tipo?: string;
+    categoria?: string;
+    prioridad?: string;
+    texto?: string;
+    pagina?: number;
+    tamanio?: number;
+  } = {}): Promise<HelpDeskTicket[]> {
+    const params = new URLSearchParams();
+    Object.entries(filtros).forEach(([key, value]) => {
+      if (value !== undefined && value !== "") params.set(key, String(value));
+    });
+    const query = params.toString();
+    return apiFetchData<HelpDeskTicket[]>(`/admin/helpdesk/tickets${query ? `?${query}` : ""}`);
+  },
+
+  async ticket(id: number): Promise<HelpDeskTicketDetalle> {
+    return apiFetchData<HelpDeskTicketDetalle>(`/admin/helpdesk/tickets/${id}`);
+  },
+
+  async cambiarEstado(id: number, estado: HelpDeskEstadoTicket): Promise<HelpDeskTicketDetalle> {
+    return apiFetchData<HelpDeskTicketDetalle>(`/admin/helpdesk/tickets/${id}/estado`, {
+      method: "PATCH",
+      body: JSON.stringify({ estado }),
+    });
+  },
+
+  async asignar(id: number, asignadoAId: number | null): Promise<HelpDeskTicketDetalle> {
+    return apiFetchData<HelpDeskTicketDetalle>(`/admin/helpdesk/tickets/${id}/asignacion`, {
+      method: "PATCH",
+      body: JSON.stringify({ asignadoAId }),
+    });
+  },
+
+  async clasificar(
+    id: number,
+    impacto: HelpDeskTicket["impacto"],
+    urgencia: HelpDeskTicket["urgencia"]
+  ): Promise<HelpDeskTicketDetalle> {
+    return apiFetchData<HelpDeskTicketDetalle>(`/admin/helpdesk/tickets/${id}/clasificacion`, {
+      method: "PATCH",
+      body: JSON.stringify({ impacto, urgencia }),
+    });
+  },
+
+  async resolver(id: number, solucionAplicada: string): Promise<HelpDeskTicketDetalle> {
+    return apiFetchData<HelpDeskTicketDetalle>(`/admin/helpdesk/tickets/${id}/solucion`, {
+      method: "PATCH",
+      body: JSON.stringify({ solucionAplicada }),
+    });
+  },
+
+  async vincularProblema(id: number, problemaId: number | null): Promise<HelpDeskTicketDetalle> {
+    return apiFetchData<HelpDeskTicketDetalle>(`/admin/helpdesk/tickets/${id}/problema`, {
+      method: "PATCH",
+      body: JSON.stringify({ problemaId }),
+    });
+  },
+
+  async comentar(id: number, mensaje: string, interno: boolean): Promise<HelpDeskTicketDetalle> {
+    return apiFetchData<HelpDeskTicketDetalle>(`/admin/helpdesk/tickets/${id}/comentarios`, {
+      method: "POST",
+      body: JSON.stringify({ mensaje, interno }),
+    });
+  },
+
+  async eventos(): Promise<HelpDeskEvento[]> {
+    return apiFetchData<HelpDeskEvento[]>("/admin/helpdesk/eventos");
+  },
+
+  async registrarEvento(data: Omit<HelpDeskEvento, "id" | "fecha" | "procesado" | "ticketId">): Promise<HelpDeskEvento> {
+    return apiFetchData<HelpDeskEvento>("/admin/helpdesk/eventos", {
+      method: "POST",
+      body: JSON.stringify(data),
+    });
+  },
+
+  async cambiarEventoProcesado(id: number, procesado: boolean): Promise<HelpDeskEvento> {
+    return apiFetchData<HelpDeskEvento>(`/admin/helpdesk/eventos/${id}/procesado?procesado=${procesado}`, {
+      method: "PATCH",
+    });
+  },
+
+  async problemas(): Promise<HelpDeskProblema[]> {
+    return apiFetchData<HelpDeskProblema[]>("/admin/helpdesk/problemas");
+  },
+
+  async crearProblema(data: Omit<HelpDeskProblema, "id" | "codigo" | "fechaApertura" | "fechaCierre" | "responsableNombre">): Promise<HelpDeskProblema> {
+    return apiFetchData<HelpDeskProblema>("/admin/helpdesk/problemas", {
+      method: "POST",
+      body: JSON.stringify(data),
+    });
+  },
+
+  async actualizarProblema(id: number, data: Omit<HelpDeskProblema, "id" | "codigo" | "fechaApertura" | "fechaCierre" | "responsableNombre">): Promise<HelpDeskProblema> {
+    return apiFetchData<HelpDeskProblema>(`/admin/helpdesk/problemas/${id}`, {
+      method: "PUT",
+      body: JSON.stringify(data),
+    });
+  },
+
+  async articulos(filtros: { publicado?: boolean; categoria?: string; texto?: string } = {}): Promise<HelpDeskArticulo[]> {
+    const params = new URLSearchParams();
+    if (filtros.publicado !== undefined) params.set("publicado", String(filtros.publicado));
+    if (filtros.categoria) params.set("categoria", filtros.categoria);
+    if (filtros.texto) params.set("texto", filtros.texto);
+    const query = params.toString();
+    return apiFetchData<HelpDeskArticulo[]>(`/admin/helpdesk/conocimiento${query ? `?${query}` : ""}`);
+  },
+
+  async crearArticulo(data: Omit<HelpDeskArticulo, "id" | "vecesUtilizado" | "autorId" | "createdAt" | "updatedAt">): Promise<HelpDeskArticulo> {
+    return apiFetchData<HelpDeskArticulo>("/admin/helpdesk/conocimiento", {
+      method: "POST",
+      body: JSON.stringify(data),
+    });
+  },
+
+  async actualizarArticulo(id: number, data: Omit<HelpDeskArticulo, "id" | "vecesUtilizado" | "autorId" | "createdAt" | "updatedAt">): Promise<HelpDeskArticulo> {
+    return apiFetchData<HelpDeskArticulo>(`/admin/helpdesk/conocimiento/${id}`, {
+      method: "PUT",
+      body: JSON.stringify(data),
+    });
+  },
+};

@@ -27,6 +27,8 @@ import CredencialDetalle from "./pages/Credencial";
 import RequireAuth from "./components/RequireAuth";
 import PublicLayout from "./components/layout/PublicLayout";
 import RestablecerContrasena from "./pages/RestablecerContrasena";
+import HelpDesk from "./pages/HelpDesk";
+import AdminHelpDesk from "./pages/admin/AdminHelpDesk";
 
 export default function App() {
   return (
@@ -99,6 +101,14 @@ export default function App() {
             }
           />
           <Route
+            path="/soporte"
+            element={
+              <RequireAuth>
+                <HelpDesk />
+              </RequireAuth>
+            }
+          />
+          <Route
             path="/credencial"
             element={
               <RequireAuth>
@@ -131,6 +141,7 @@ export default function App() {
           <Route path="bailarines" element={<AdminBailarines />} />
           <Route path="categorias" element={<AdminCategorias />} />
           <Route path="anuncios" element={<AdminAnuncios />} />
+          <Route path="helpdesk" element={<AdminHelpDesk />} />
         </Route>
       </Routes>
     </BrowserRouter>

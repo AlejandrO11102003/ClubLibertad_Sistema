@@ -6,6 +6,7 @@ import {
   Compass,
   Home,
   LayoutDashboard,
+  LifeBuoy,
   LogOut,
   Moon,
   Sun,
@@ -145,6 +146,9 @@ export default function EpHeader({ tema, alternar, mostrarTema = true }: Props) 
               <Link to={panelUrl} className="btn sm ep-panel-link">
                 {esAdmin ? "Panel admin" : "Mi panel"}
               </Link>
+              <Link to="/soporte" className="btn ghost sm hidden md:inline-flex">
+                Soporte
+              </Link>
 
               <Link
                 to={usuario?.id ? `/bailarines/${usuario.id}` : "/perfil"}
@@ -249,6 +253,9 @@ export default function EpHeader({ tema, alternar, mostrarTema = true }: Props) 
                     <Bell size={17} /> Notificaciones
                     {noLeidas > 0 && <span className="menu-badge">{noLeidas}</span>}
                   </Link>
+                  <Link to="/soporte" onClick={() => setAvatarAbierto(false)}>
+                    <LifeBuoy size={17} /> Centro de ayuda
+                  </Link>
 
                   {mostrarTema && (
                     <button
@@ -347,6 +354,9 @@ export default function EpHeader({ tema, alternar, mostrarTema = true }: Props) 
                   <Link to="/notificaciones" onClick={() => setMenuAbierto(false)}>
                     <Bell size={18} /> Notificaciones
                     {noLeidas > 0 && <span className="menu-badge">{noLeidas}</span>}
+                  </Link>
+                  <Link to="/soporte" onClick={() => setMenuAbierto(false)}>
+                    <LifeBuoy size={18} /> Centro de ayuda
                   </Link>
                   <button type="button" onClick={cerrarSesion}>
                     <LogOut size={18} /> Cerrar sesión

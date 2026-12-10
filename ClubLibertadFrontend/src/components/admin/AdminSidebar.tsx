@@ -1,6 +1,7 @@
 import { NavLink } from "react-router-dom";
 import {
   ClipboardList,
+  LifeBuoy,
   FileSpreadsheet,
   LayoutDashboard,
   Megaphone,
@@ -28,6 +29,7 @@ const SECCIONES = [
       { label: "Bailarines", to: "/admin/bailarines", icon: Users, end: false },
       { label: "Categorías", to: "/admin/categorias", icon: Tags, end: false },
       { label: "Anuncios", to: "/admin/anuncios", icon: Megaphone, end: false },
+      { label: "Help Desk", to: "/admin/helpdesk", icon: LifeBuoy, end: false },
     ],
   },
   {
