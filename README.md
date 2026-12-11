@@ -101,7 +101,7 @@ Para conectarse manualmente:
 docker exec -it entre_panuelos_db psql -U postgres -d entre_panuelos
 ```
 
-## Backend
+## Backend oficial
 
 ```powershell
 cd ClubLibertadBackend
