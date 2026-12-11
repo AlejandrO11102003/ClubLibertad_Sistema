@@ -60,8 +60,8 @@ public class JiraIntegrationService {
     public JiraIssueReference crearIssue(HelpDeskTicket ticket, String tipo) {
         validarConfiguracion();
         String jiraIssueType = switch (tipo) {
-            case "BUG" -> "Bug";
-            case "FEATURE", "TECHNICAL_DEBT" -> "Task";
+            case "BUG", "TECHNICAL_DEBT" -> "Tarea";
+            case "FEATURE" -> "Historia";
             default -> throw new BusinessException("Tipo de cambio no válido para Jira");
         };
 
