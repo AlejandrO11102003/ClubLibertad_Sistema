@@ -17,6 +17,8 @@ public interface HelpDeskTicketRepository extends
 
     Optional<HelpDeskTicket> findByCodigo(String codigo);
 
+    Optional<HelpDeskTicket> findByJiraIssueKey(String jiraIssueKey);
+
     boolean existsByCodigo(String codigo);
 
     long countByEstadoIn(Collection<String> estados);

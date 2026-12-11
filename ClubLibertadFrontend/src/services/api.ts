@@ -1153,6 +1153,12 @@ export interface HelpDeskTicket {
   fechaLimiteSla?: string;
   solucionAplicada?: string;
   creadoAutomaticamente: boolean;
+  escaladoDesarrollo: boolean;
+  estadoDesarrollo?: string;
+  jiraIssueKey?: string;
+  jiraIssueUrl?: string;
+  jiraIssueType?: string;
+  jiraStatusName?: string;
 }
 
 export interface HelpDeskComentario {
@@ -1364,6 +1370,16 @@ export const adminHelpDeskService = {
     return apiFetchData<HelpDeskTicketDetalle>(`/admin/helpdesk/tickets/${id}/solucion`, {
       method: "PATCH",
       body: JSON.stringify({ solucionAplicada }),
+    });
+  },
+
+  async escalarAJira(
+    id: number,
+    tipo: "BUG" | "FEATURE" | "TECHNICAL_DEBT"
+  ): Promise<HelpDeskTicketDetalle> {
+    return apiFetchData<HelpDeskTicketDetalle>(`/admin/helpdesk/tickets/${id}/escalar-jira`, {
+      method: "POST",
+      body: JSON.stringify({ tipo }),
     });
   },
 

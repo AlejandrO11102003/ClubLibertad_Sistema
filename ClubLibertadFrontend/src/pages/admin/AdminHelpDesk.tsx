@@ -5,6 +5,7 @@ import {
   Check,
   CircleAlert,
   Clock3,
+  ExternalLink,
   FileText,
   LifeBuoy,
   MessageSquareText,
@@ -103,6 +104,7 @@ export default function AdminHelpDesk() {
   const [solucion, setSolucion] = useState("");
   const [impacto, setImpacto] = useState<HelpDeskTicket["impacto"]>("MEDIO");
   const [urgencia, setUrgencia] = useState<HelpDeskTicket["urgencia"]>("MEDIA");
+  const [tipoCambio, setTipoCambio] = useState<"BUG" | "FEATURE" | "TECHNICAL_DEBT">("BUG");
   const [problemaEditando, setProblemaEditando] = useState<number | null>(null);
   const [formProblema, setFormProblema] = useState(initialProblema);
   const [articuloEditando, setArticuloEditando] = useState<number | null>(null);
@@ -221,6 +223,18 @@ export default function AdminHelpDesk() {
     } finally {
       setGuardando(false);
     }
+  };
+
+  const escalarAJira = async () => {
+    if (!detalle) return;
+    const confirmado = window.confirm(
+      "Se enviarán a Jira el título, la descripción, la categoría y la prioridad de este ticket. Revisa que no incluyan datos personales o sensibles. ¿Continuar?"
+    );
+    if (!confirmado) return;
+    await guardarAccion(
+      () => adminHelpDeskService.escalarAJira(detalle.ticket.id, tipoCambio),
+      "Ticket escalado a desarrollo en Jira."
+    );
   };
 
   const enviarNota = async (event: FormEvent<HTMLFormElement>) => {
@@ -515,6 +529,60 @@ export default function AdminHelpDesk() {
                     </select>
                     <button className="rounded-btn border border-line px-3 py-2 text-[10px] font-bold text-ink hover:border-primary">Recalcular</button>
                   </form>
+                  <section className="mt-4 rounded-xl border border-line bg-cream p-4">
+                    <h3 className="text-xs font-bold uppercase tracking-wide text-ink-muted">Desarrollo · Jira</h3>
+                    {detalle.ticket.escaladoDesarrollo ? (
+                      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <div>
+                          <p className="font-semibold text-ink">
+                            {detalle.ticket.jiraIssueKey} · {detalle.ticket.jiraIssueType}
+                          </p>
+                          <p className="mt-1 text-ink-muted">
+                            Estado: {detalle.ticket.estadoDesarrollo || "Enviado a desarrollo"}
+                            {detalle.ticket.jiraStatusName ? ` (${detalle.ticket.jiraStatusName})` : ""}
+                          </p>
+                        </div>
+                        {detalle.ticket.jiraIssueUrl && (
+                          <a
+                            href={detalle.ticket.jiraIssueUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1 font-semibold text-primary hover:underline"
+                          >
+                            Abrir Jira <ExternalLink size={13} />
+                          </a>
+                        )}
+                      </div>
+                    ) : (
+                      <>
+                        <p className="mt-1 text-[11px] leading-5 text-ink-muted">
+                          Escala solo defectos confirmados o trabajo que requiera cambios de software. El usuario seguirá el caso desde Help Desk.
+                        </p>
+                        <div className="mt-3 flex flex-wrap gap-2">
+                          <select
+                            value={tipoCambio}
+                            disabled={guardando}
+                            onChange={(event) => setTipoCambio(
+                              event.target.value as "BUG" | "FEATURE" | "TECHNICAL_DEBT"
+                            )}
+                            className={`${fieldClass} min-w-[190px] flex-1`}
+                          >
+                            <option value="BUG">Bug confirmado</option>
+                            <option value="FEATURE">Nueva funcionalidad</option>
+                            <option value="TECHNICAL_DEBT">Deuda técnica</option>
+                          </select>
+                          <button
+                            type="button"
+                            disabled={guardando}
+                            onClick={() => void escalarAJira()}
+                            className={buttonClass}
+                          >
+                            <ExternalLink size={14} /> Escalar a Jira
+                          </button>
+                        </div>
+                      </>
+                    )}
+                  </section>
                   {detalle.ticket.estado !== "RESUELTO" && detalle.ticket.estado !== "CERRADO" && (
                     <form onSubmit={(e) => {
                       e.preventDefault();

@@ -66,6 +66,7 @@ public class HelpDeskServiceImpl implements HelpDeskService {
     private final HelpDeskArticuloRepository articuloRepository;
     private final UsuarioRepository usuarioRepository;
     private final JdbcTemplate jdbcTemplate;
+    private final JiraIntegrationService jiraIntegrationService;
 
     @Override
     @Transactional(readOnly = true)
@@ -100,7 +101,7 @@ public class HelpDeskServiceImpl implements HelpDeskService {
         Usuario usuario = usuarioAutenticado(dni);
         return ticketRepository.findBySolicitanteIdOrderByFechaCreacionDesc(
                         usuario.getId(), PageRequest.of(0, 100))
-                .getContent().stream().map(this::respuestaTicket).toList();
+                .getContent().stream().map(ticket -> respuestaTicket(ticket, false)).toList();
     }
 
     @Override
@@ -210,7 +211,7 @@ public class HelpDeskServiceImpl implements HelpDeskService {
         return ticketRepository.findAll(specification,
                         PageRequest.of(paginaSegura, tamanioSeguro,
                                 Sort.by(Sort.Direction.DESC, "fechaCreacion")))
-                .getContent().stream().map(this::respuestaTicket).toList();
+                .getContent().stream().map(ticket -> respuestaTicket(ticket, true)).toList();
     }
 
     @Override
@@ -285,6 +286,50 @@ public class HelpDeskServiceImpl implements HelpDeskService {
         ticketRepository.save(ticket);
         cambiarEstadoInterno(ticket, "RESUELTO", actor, "Ticket resuelto por soporte");
         return detalle(ticket, true);
+    }
+
+    @Override
+    @Transactional
+    public HelpDeskTicketDetalleResponse escalarAJira(
+            Long id, HelpDeskEscalamientoRequest request, Usuario actor) {
+        HelpDeskTicket ticket = buscarTicket(id);
+        if (ticket.getJiraIssueKey() != null) {
+            throw new BusinessException("Este ticket ya está vinculado a un issue de Jira");
+        }
+        String tipo = valorPermitido(
+                request.tipo(), Set.of("BUG", "FEATURE", "TECHNICAL_DEBT"), "tipo de issue");
+        JiraIntegrationService.JiraIssueReference issue =
+                jiraIntegrationService.crearIssue(ticket, tipo);
+        ticket.setJiraIssueKey(issue.key());
+        ticket.setJiraIssueUrl(issue.url());
+        ticket.setJiraIssueType(tipo);
+        ticket.setJiraStatusSummary("PENDIENTE");
+        ticketRepository.save(ticket);
+        registrarHistorial(ticket, actor, "ESCALADO", null, issue.key(),
+                "Ticket escalado a Jira como " + tipo);
+        return detalle(ticket, true);
+    }
+
+    @Override
+    @Transactional
+    public boolean actualizarEstadoJira(String issueKey, String statusName) {
+        HelpDeskTicket ticket = ticketRepository.findByJiraIssueKey(issueKey).orElse(null);
+        if (ticket == null) {
+            return false;
+        }
+        String summary = resumirEstadoJira(statusName);
+        String previousSummary = ticket.getJiraStatusSummary();
+        String previousName = ticket.getJiraStatusName();
+        if (summary.equals(previousSummary) && statusName.equals(previousName)) {
+            return true;
+        }
+        ticket.setJiraStatusName(statusName);
+        ticket.setJiraStatusSummary(summary);
+        ticketRepository.save(ticket);
+        registrarHistorial(ticket, null, "CAMBIO_ESTADO",
+                previousSummary, summary,
+                "Estado de Jira actualizado: " + statusName);
+        return true;
     }
 
     @Override
@@ -641,10 +686,11 @@ public class HelpDeskServiceImpl implements HelpDeskService {
         List<HelpDeskHistorialResponse> historial = historialRepository
                 .findByTicketIdOrderByFechaAsc(ticket.getId())
                 .stream().map(evento -> respuestaHistorial(evento, soporte)).toList();
-        return new HelpDeskTicketDetalleResponse(respuestaTicket(ticket), comentarios, historial);
+        return new HelpDeskTicketDetalleResponse(
+                respuestaTicket(ticket, soporte), comentarios, historial);
     }
 
-    private HelpDeskTicketResponse respuestaTicket(HelpDeskTicket ticket) {
+    private HelpDeskTicketResponse respuestaTicket(HelpDeskTicket ticket, boolean soporte) {
         String nombreCategoria = categoriaRepository.findById(ticket.getCategoria())
                 .map(HelpDeskTicketCategoria::getNombre).orElse(ticket.getCategoria());
         return new HelpDeskTicketResponse(
@@ -658,7 +704,41 @@ public class HelpDeskServiceImpl implements HelpDeskService {
                 ticket.getEventoOrigenId(), ticket.getCanal(), ticket.getFechaCreacion(),
                 ticket.getFechaPrimeraRespuesta(), ticket.getFechaResolucion(),
                 ticket.getFechaCierre(), ticket.getFechaLimiteSla(), ticket.getSolucionAplicada(),
-                ticket.isCreadoAutomaticamente());
+                ticket.isCreadoAutomaticamente(), ticket.getJiraIssueKey() != null,
+                etiquetaEstadoJira(ticket.getJiraStatusSummary()),
+                soporte ? ticket.getJiraIssueKey() : null,
+                soporte ? ticket.getJiraIssueUrl() : null,
+                soporte ? ticket.getJiraIssueType() : null,
+                soporte ? ticket.getJiraStatusName() : null);
+    }
+
+    private String resumirEstadoJira(String statusName) {
+        String normalizado = statusName.trim().toUpperCase(Locale.ROOT);
+        if (Set.of("DONE", "CLOSED", "RESOLVED", "COMPLETED", "COMPLETE")
+                .contains(normalizado)) {
+            return "COMPLETADO";
+        }
+        if (normalizado.contains("PROGRESS") || normalizado.contains("REVIEW")
+                || normalizado.contains("TEST") || normalizado.equals("QA")) {
+            return "EN_DESARROLLO";
+        }
+        if (Set.of("TO DO", "OPEN", "BACKLOG", "PENDING", "REOPENED", "SELECTED FOR DEVELOPMENT")
+                .contains(normalizado)) {
+            return "PENDIENTE";
+        }
+        return "EN_SEGUIMIENTO";
+    }
+
+    private String etiquetaEstadoJira(String summary) {
+        if (summary == null) {
+            return null;
+        }
+        return switch (summary) {
+            case "PENDIENTE" -> "Pendiente de desarrollo";
+            case "EN_DESARROLLO" -> "En desarrollo";
+            case "COMPLETADO" -> "Completado";
+            default -> "En seguimiento";
+        };
     }
 
     private HelpDeskComentarioResponse respuestaComentario(HelpDeskTicketComentario comentario) {

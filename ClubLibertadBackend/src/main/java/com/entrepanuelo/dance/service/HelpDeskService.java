@@ -43,6 +43,11 @@ public interface HelpDeskService {
     HelpDeskTicketDetalleResponse resolverTicket(
             Long id, HelpDeskSolucionRequest request, Usuario actor);
 
+    HelpDeskTicketDetalleResponse escalarAJira(
+            Long id, HelpDeskEscalamientoRequest request, Usuario actor);
+
+    boolean actualizarEstadoJira(String issueKey, String statusName);
+
     HelpDeskTicketDetalleResponse vincularProblema(
             Long id, HelpDeskProblemaLinkRequest request, Usuario actor);
 

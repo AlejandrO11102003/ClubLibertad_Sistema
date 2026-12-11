@@ -479,6 +479,14 @@ export default function HelpDesk() {
                     <span>Creado {fecha(detalle.ticket.fechaCreacion)}</span>
                     <span>SLA: {fecha(detalle.ticket.fechaLimiteSla)}</span>
                   </div>
+                  {detalle.ticket.escaladoDesarrollo && (
+                    <div className="mt-4 rounded-xl border border-primary/15 bg-cream p-4">
+                      <p className="text-xs font-bold text-ink">En seguimiento del equipo de desarrollo</p>
+                      <p className="mt-1 text-xs text-ink-muted">
+                        {detalle.ticket.estadoDesarrollo || "Enviado a desarrollo"}
+                      </p>
+                    </div>
+                  )}
                   {detalle.ticket.solucionAplicada && (
                     <div className="mt-4 rounded-xl border border-success/20 bg-[#EAF5EF] p-4 text-sm text-success">
                       <strong className="mb-1 block">Solución aplicada</strong>

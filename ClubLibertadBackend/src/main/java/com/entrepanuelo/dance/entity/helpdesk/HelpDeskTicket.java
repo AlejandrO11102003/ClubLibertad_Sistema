@@ -92,4 +92,19 @@ public class HelpDeskTicket {
 
     @Column(name = "creado_automaticamente", nullable = false)
     private boolean creadoAutomaticamente;
+
+    @Column(name = "jira_issue_key", unique = true, length = 32)
+    private String jiraIssueKey;
+
+    @Column(name = "jira_issue_url", columnDefinition = "TEXT")
+    private String jiraIssueUrl;
+
+    @Column(name = "jira_issue_type", length = 30)
+    private String jiraIssueType;
+
+    @Column(name = "jira_status_name", length = 100)
+    private String jiraStatusName;
+
+    @Column(name = "jira_status_summary", length = 24)
+    private String jiraStatusSummary;
 }

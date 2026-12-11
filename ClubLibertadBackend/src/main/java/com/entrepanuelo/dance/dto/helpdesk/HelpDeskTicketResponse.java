@@ -29,6 +29,12 @@ public record HelpDeskTicketResponse(
         LocalDateTime fechaCierre,
         LocalDateTime fechaLimiteSla,
         String solucionAplicada,
-        boolean creadoAutomaticamente
+        boolean creadoAutomaticamente,
+        boolean escaladoDesarrollo,
+        String estadoDesarrollo,
+        String jiraIssueKey,
+        String jiraIssueUrl,
+        String jiraIssueType,
+        String jiraStatusName
 ) {
 }

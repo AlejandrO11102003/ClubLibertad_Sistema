@@ -126,6 +126,18 @@ public class AdminHelpDeskController {
                 helpDeskService.resolverTicket(id, request, actor)));
     }
 
+    @PostMapping("/tickets/{id}/escalar-jira")
+    @Operation(summary = "Crear un issue en Jira para un cambio aprobado por soporte")
+    public ResponseEntity<ApiResponse<HelpDeskTicketDetalleResponse>> escalarAJira(
+            @PathVariable Long id,
+            @Valid @RequestBody HelpDeskEscalamientoRequest request,
+            Authentication authentication) {
+        Usuario actor = helpDeskService.usuarioAutenticado(authentication.getName());
+        return ResponseEntity.ok(ApiResponse.ok(
+                "Ticket escalado a desarrollo en Jira",
+                helpDeskService.escalarAJira(id, request, actor)));
+    }
+
     @PatchMapping("/tickets/{id}/problema")
     @Operation(summary = "Vincular o desvincular un problema conocido")
     public ResponseEntity<ApiResponse<HelpDeskTicketDetalleResponse>> vincularProblema(
