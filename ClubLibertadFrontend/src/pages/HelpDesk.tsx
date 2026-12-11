@@ -300,6 +300,17 @@ export default function HelpDesk() {
                 <Ticket className="mx-auto mb-3 text-ink-muted/60" size={30} />
                 <p className="text-sm font-semibold text-ink">Aún no tienes solicitudes</p>
                 <p className="mt-1 text-xs text-ink-muted">Cuando crees un ticket aparecerá aquí.</p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setError(null);
+                    setVista("tickets");
+                    setMostrarFormulario(true);
+                  }}
+                  className="mt-5 inline-flex items-center justify-center gap-2 rounded-btn bg-primary px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-primary-hover"
+                >
+                  <Plus size={15} /> Crear mi primer ticket
+                </button>
               </div>
             ) : (
               <div className="max-h-[650px] divide-y divide-line overflow-y-auto">
