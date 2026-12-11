@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { LifeBuoy } from "lucide-react";
 import {
   Anuncio,
   BailarinDestacado,
@@ -76,6 +77,7 @@ export default function Home() {
   const rol = (authService.obtenerRol() || "").toUpperCase();
   const autenticado = Boolean(authService.obtenerToken());
   const esAdmin = rol.includes("ADMIN");
+  const helpDeskUrl = esAdmin ? "/admin/helpdesk" : "/soporte";
 
   useEffect(() => {
     let activo = true;
@@ -162,6 +164,11 @@ export default function Home() {
                 <Link className="btn" to={autenticado ? (esAdmin ? "/admin" : "/panel") : "/registro"}>
                   {autenticado ? "Ir a mi panel" : "Crear mi cuenta"}
                 </Link>
+                {autenticado && (
+                  <Link className="btn ghost" to={helpDeskUrl}>
+                    <LifeBuoy size={16} /> {esAdmin ? "Abrir Help Desk" : "Centro de ayuda"}
+                  </Link>
+                )}
                 <a className="btn ghost" href="#concursos">
                   Ver concursos abiertos
                 </a>

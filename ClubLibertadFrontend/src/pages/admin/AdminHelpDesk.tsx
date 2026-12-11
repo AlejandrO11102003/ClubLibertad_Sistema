@@ -8,7 +8,6 @@ import {
   FileText,
   LifeBuoy,
   MessageSquareText,
-  Plus,
   RefreshCw,
   Search,
   Send,

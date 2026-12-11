@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { ExternalLink, LogOut, Menu } from "lucide-react";
+import { ExternalLink, LifeBuoy, LogOut, Menu } from "lucide-react";
 import { authService } from "../../services/api";
 import AdminSidebar from "./AdminSidebar";
 
@@ -43,6 +43,12 @@ export default function AdminLayout() {
           </div>
 
           <div className="flex items-center gap-2">
+            <Link
+              to="/admin/helpdesk"
+              className="inline-flex items-center gap-1.5 rounded-btn bg-primary px-3 py-2 text-[12px] font-semibold text-white no-underline transition hover:bg-primary-hover"
+            >
+              <LifeBuoy size={14} /> Help Desk
+            </Link>
             <Link
               to="/"
               className="hidden items-center gap-1.5 rounded-btn border border-line px-3 py-2 text-[12px] font-medium text-ink-muted no-underline transition hover:border-primary hover:text-primary sm:inline-flex"

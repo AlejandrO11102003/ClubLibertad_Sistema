@@ -61,7 +61,16 @@ const prioridadColor: Record<string, string> = {
   CRITICA: "bg-blush text-danger",
 };
 
-const formularioInicial = {
+type FormularioTicket = {
+  tipo: "INCIDENTE" | "PETICION";
+  categoria: string;
+  titulo: string;
+  descripcion: string;
+  impacto: "BAJO" | "MEDIO" | "ALTO";
+  urgencia: "BAJA" | "MEDIA" | "ALTA";
+};
+
+const formularioInicial: FormularioTicket = {
   tipo: "INCIDENTE" as const,
   categoria: "",
   titulo: "",

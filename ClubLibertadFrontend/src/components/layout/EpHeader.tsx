@@ -47,6 +47,8 @@ export default function EpHeader({ tema, alternar, mostrarTema = true }: Props) 
   const nombre = usuario?.nombre || (esAdmin ? "Administrador" : "Bailarín");
   const apellido = usuario?.apellido || "";
   const panelUrl = esAdmin ? "/admin" : "/panel";
+  const helpDeskUrl = esAdmin ? "/admin/helpdesk" : "/soporte";
+  const helpDeskLabel = esAdmin ? "Help Desk" : "Soporte";
 
   useEffect(() => {
     if (!autenticado) return;
@@ -146,8 +148,8 @@ export default function EpHeader({ tema, alternar, mostrarTema = true }: Props) 
               <Link to={panelUrl} className="btn sm ep-panel-link">
                 {esAdmin ? "Panel admin" : "Mi panel"}
               </Link>
-              <Link to="/soporte" className="btn ghost sm hidden md:inline-flex">
-                Soporte
+              <Link to={helpDeskUrl} className="btn ghost sm ep-helpdesk-link">
+                <LifeBuoy size={15} /> {helpDeskLabel}
               </Link>
 
               <Link
@@ -184,6 +186,18 @@ export default function EpHeader({ tema, alternar, mostrarTema = true }: Props) 
         </div>
 
         <div className="mobile-actions">
+          {autenticado && (
+            <Link
+              to={helpDeskUrl}
+              className="mobile-helpdesk-link"
+              aria-label={helpDeskLabel}
+              title={helpDeskLabel}
+            >
+              <LifeBuoy size={17} />
+              <span>{helpDeskLabel}</span>
+            </Link>
+          )}
+
           {mostrarTema && (
             <button
               className="mobile-theme-btn"
@@ -253,8 +267,8 @@ export default function EpHeader({ tema, alternar, mostrarTema = true }: Props) 
                     <Bell size={17} /> Notificaciones
                     {noLeidas > 0 && <span className="menu-badge">{noLeidas}</span>}
                   </Link>
-                  <Link to="/soporte" onClick={() => setAvatarAbierto(false)}>
-                    <LifeBuoy size={17} /> Centro de ayuda
+                  <Link to={helpDeskUrl} onClick={() => setAvatarAbierto(false)}>
+                    <LifeBuoy size={17} /> {esAdmin ? "Administrar Help Desk" : "Centro de ayuda"}
                   </Link>
 
                   {mostrarTema && (
@@ -355,8 +369,8 @@ export default function EpHeader({ tema, alternar, mostrarTema = true }: Props) 
                     <Bell size={18} /> Notificaciones
                     {noLeidas > 0 && <span className="menu-badge">{noLeidas}</span>}
                   </Link>
-                  <Link to="/soporte" onClick={() => setMenuAbierto(false)}>
-                    <LifeBuoy size={18} /> Centro de ayuda
+                  <Link to={helpDeskUrl} onClick={() => setMenuAbierto(false)}>
+                    <LifeBuoy size={18} /> {esAdmin ? "Administrar Help Desk" : "Centro de ayuda"}
                   </Link>
                   <button type="button" onClick={cerrarSesion}>
                     <LogOut size={18} /> Cerrar sesión

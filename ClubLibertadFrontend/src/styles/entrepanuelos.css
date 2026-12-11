@@ -361,6 +361,10 @@
   cursor: pointer;
 }
 
+.ep-page .mobile-helpdesk-link {
+  display: none;
+}
+
 .ep-page .mobile-actions {
   align-items: center;
   gap: 8px;
@@ -1858,6 +1862,23 @@
     display: flex;
   }
 
+  .ep-page .mobile-helpdesk-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 38px;
+    padding: 0 12px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--card);
+    color: var(--primary);
+    font-size: 12px;
+    font-weight: 700;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+
   .ep-page .mobile-user {
     display: flex;
   }
@@ -1929,6 +1950,17 @@
   .ep-page.ep-header .wrap {
     padding-left: 16px;
     padding-right: 16px;
+  }
+}
+
+@media (max-width: 380px) {
+  .ep-page .mobile-helpdesk-link {
+    width: 38px;
+    padding: 0;
+  }
+
+  .ep-page .mobile-helpdesk-link span {
+    display: none;
   }
 }
 
