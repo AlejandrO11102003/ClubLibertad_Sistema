@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
   BarChart3,
   Bell,
+  ChevronDown,
   Compass,
   Home,
   LayoutDashboard,
@@ -68,6 +69,51 @@ export default function EpHeader({ tema, alternar, mostrarTema = true }: Props) 
     authService.cerrarSesion();
     navigate("/login", { replace: true });
   };
+
+  const menuUsuario = (
+    <>
+      <div
+        className="ep-menu-overlay"
+        onClick={() => setAvatarAbierto(false)}
+      />
+      <div className="ep-avatar-menu" role="menu" aria-label="Opciones de usuario">
+        <div className="ep-avatar-head">
+          <span className="avatar" aria-hidden="true">
+            {iniciales(nombre, apellido)}
+          </span>
+          <div>
+            <strong>
+              {nombre} {apellido}
+            </strong>
+            <span>{esAdmin ? "Administrador" : "Bailarín"}</span>
+          </div>
+        </div>
+
+        <Link
+          to={usuario?.id ? `/bailarines/${usuario.id}` : "/perfil"}
+          role="menuitem"
+          onClick={() => setAvatarAbierto(false)}
+        >
+          <User size={17} /> Mi perfil público
+        </Link>
+        <Link
+          to={helpDeskUrl}
+          role="menuitem"
+          onClick={() => setAvatarAbierto(false)}
+        >
+          <LifeBuoy size={17} /> {esAdmin ? "Help Desk" : "Soporte"}
+        </Link>
+        <button
+          type="button"
+          role="menuitem"
+          className="danger"
+          onClick={cerrarSesion}
+        >
+          <LogOut size={17} /> Cerrar sesión
+        </button>
+      </div>
+    </>
+  );
 
   return (
     <header className="ep-header">
@@ -148,30 +194,31 @@ export default function EpHeader({ tema, alternar, mostrarTema = true }: Props) 
               <Link to={panelUrl} className="btn sm ep-panel-link">
                 {esAdmin ? "Panel admin" : "Mi panel"}
               </Link>
-              <Link to={helpDeskUrl} className="btn ghost sm ep-helpdesk-link">
-                <LifeBuoy size={15} /> {helpDeskLabel}
-              </Link>
+              
 
-              <Link
-                to={usuario?.id ? `/bailarines/${usuario.id}` : "/perfil"}
-                className="me"
-                aria-label="Ver mi perfil público"
-              >
-                <span className="avatar" aria-hidden="true">
-                  {iniciales(nombre, apellido)}
-                </span>
-                <span className="nav-user-name">{nombre}</span>
-              </Link>
+              <div className="desktop-user">
+                <button
+                  className="me"
+                  type="button"
+                  onClick={() => setAvatarAbierto((prev) => !prev)}
+                  aria-label="Opciones de usuario"
+                  aria-haspopup="menu"
+                  aria-expanded={avatarAbierto}
+                >
+                  <span className="avatar" aria-hidden="true">
+                    {iniciales(nombre, apellido)}
+                  </span>
+                  <ChevronDown
+                    size={16}
+                    className={`me-chevron${avatarAbierto ? " open" : ""}`}
+                    aria-hidden="true"
+                  />
+                </button>
 
-              <button
-                className="bell ep-logout"
-                type="button"
-                onClick={cerrarSesion}
-                aria-label="Cerrar sesión"
-                title="Cerrar sesión"
-              >
-                <LogOut size={16} />
-              </button>
+                {avatarAbierto && menuUsuario}
+              </div>
+
+              
             </>
           ) : (
             <>
@@ -186,17 +233,7 @@ export default function EpHeader({ tema, alternar, mostrarTema = true }: Props) 
         </div>
 
         <div className="mobile-actions">
-          {autenticado && (
-            <Link
-              to={helpDeskUrl}
-              className="mobile-helpdesk-link"
-              aria-label={helpDeskLabel}
-              title={helpDeskLabel}
-            >
-              <LifeBuoy size={17} />
-              <span>{helpDeskLabel}</span>
-            </Link>
-          )}
+          
 
           {mostrarTema && (
             <button
@@ -238,62 +275,14 @@ export default function EpHeader({ tema, alternar, mostrarTema = true }: Props) 
               <span className="avatar" aria-hidden="true">
                 {iniciales(nombre, apellido)}
               </span>
+              <ChevronDown
+                size={15}
+                className={`mobile-avatar-chevron${avatarAbierto ? " open" : ""}`}
+                aria-hidden="true"
+              />
             </button>
 
-            {avatarAbierto && (
-              <>
-                <div
-                  className="ep-menu-overlay"
-                  onClick={() => setAvatarAbierto(false)}
-                />
-                <div className="ep-avatar-menu" role="menu">
-                  <div className="ep-avatar-head">
-                    <span className="avatar" aria-hidden="true">
-                      {iniciales(nombre, apellido)}
-                    </span>
-                    <div>
-                      <strong>{nombre} {apellido}</strong>
-                      <span>{esAdmin ? "Administrador" : "Bailarín"}</span>
-                    </div>
-                  </div>
-
-                  <Link to={panelUrl} onClick={() => setAvatarAbierto(false)}>
-                    <LayoutDashboard size={17} /> {esAdmin ? "Panel admin" : "Mi panel"}
-                  </Link>
-                  <Link to="/perfil" onClick={() => setAvatarAbierto(false)}>
-                    <User size={17} /> Mi perfil / Editar perfil
-                  </Link>
-                  <Link to="/notificaciones" onClick={() => setAvatarAbierto(false)}>
-                    <Bell size={17} /> Notificaciones
-                    {noLeidas > 0 && <span className="menu-badge">{noLeidas}</span>}
-                  </Link>
-                  <Link to={helpDeskUrl} onClick={() => setAvatarAbierto(false)}>
-                    <LifeBuoy size={17} /> {esAdmin ? "Administrar Help Desk" : "Centro de ayuda"}
-                  </Link>
-
-                  {mostrarTema && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        alternar();
-                        setAvatarAbierto(false);
-                      }}
-                    >
-                      {tema === "dark" ? <Sun size={17} /> : <Moon size={17} />}
-                      {tema === "dark" ? "Modo claro" : "Modo oscuro"}
-                    </button>
-                  )}
-
-                  <button
-                    type="button"
-                    className="danger"
-                    onClick={cerrarSesion}
-                  >
-                    <LogOut size={17} /> Cerrar sesión
-                  </button>
-                </div>
-              </>
-            )}
+            {avatarAbierto && menuUsuario}
           </div>
         )}
         </div>
