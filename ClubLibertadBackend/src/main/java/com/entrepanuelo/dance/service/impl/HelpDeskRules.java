@@ -72,6 +72,14 @@ final class HelpDeskRules {
         }
     }
 
+    static void validarReaperturaSolicitante(String estadoActual) {
+        if ("CERRADO".equals(normalizar(estadoActual))) {
+            throw new BusinessException(
+                    "Este ticket está cerrado y no se puede reabrir. Crea una nueva solicitud.");
+        }
+        validarTransicion(estadoActual, "REABIERTO");
+    }
+
     static void validarMensajeEvento(String mensaje) {
         if (mensaje == null || DATO_PERSONAL.matcher(mensaje).find()) {
             throw new BusinessException(

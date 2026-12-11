@@ -165,6 +165,7 @@ public class HelpDeskServiceImpl implements HelpDeskService {
         HelpDeskTicket ticket = buscarTicket(id);
         Usuario solicitante = usuarioAutenticado(dni);
         verificarSolicitante(ticket, dni);
+        HelpDeskRules.validarReaperturaSolicitante(ticket.getEstado());
         cambiarEstadoInterno(ticket, "REABIERTO", solicitante, "Reabierto por el solicitante");
         return detalle(ticket, false);
     }

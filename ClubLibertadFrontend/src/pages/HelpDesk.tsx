@@ -282,16 +282,29 @@ export default function HelpDesk() {
       {vista === "tickets" && (
         <section className="grid gap-5 lg:grid-cols-[minmax(280px,0.8fr)_minmax(0,1.4fr)]">
           <div className="overflow-hidden rounded-card border border-line bg-surface shadow-sm2">
-            <div className="flex items-center justify-between border-b border-line px-5 py-4">
+            <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-4">
               <h2 className="font-display text-lg font-bold text-ink">Mis tickets</h2>
-              <button
-                type="button"
-                onClick={() => void cargarBase()}
-                className="rounded-full p-2 text-ink-muted hover:bg-cream"
-                aria-label="Actualizar tickets"
-              >
-                <RefreshCw size={15} />
-              </button>
+              <div className="flex shrink-0 items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setError(null);
+                    setVista("tickets");
+                    setMostrarFormulario(true);
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-btn bg-primary px-3 py-2 text-[11px] font-semibold text-white transition hover:bg-primary-hover"
+                >
+                  <Plus size={14} /> Crear ticket
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void cargarBase()}
+                  className="rounded-full p-2 text-ink-muted hover:bg-cream"
+                  aria-label="Actualizar tickets"
+                >
+                  <RefreshCw size={15} />
+                </button>
+              </div>
             </div>
             {cargando ? (
               <p className="p-8 text-center text-sm text-ink-muted">Cargando solicitudes…</p>
@@ -472,7 +485,7 @@ export default function HelpDesk() {
                       {detalle.ticket.solucionAplicada}
                     </div>
                   )}
-                  {["RESUELTO", "CERRADO"].includes(detalle.ticket.estado) && (
+                  {detalle.ticket.estado === "RESUELTO" && (
                     <button
                       type="button"
                       disabled={guardando}
@@ -481,6 +494,12 @@ export default function HelpDesk() {
                     >
                       <RefreshCw size={14} /> Reabrir ticket
                     </button>
+                  )}
+                  {detalle.ticket.estado === "CERRADO" && (
+                    <p className="mt-4 rounded-xl bg-cream px-4 py-3 text-xs text-ink-muted">
+                      Este ticket ya fue cerrado. Si el problema continúa o vuelve a ocurrir,
+                      crea una nueva solicitud con el botón Crear ticket.
+                    </p>
                   )}
                 </div>
 

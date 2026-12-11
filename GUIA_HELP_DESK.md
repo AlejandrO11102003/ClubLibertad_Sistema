@@ -30,7 +30,7 @@ Al consultar un artículo publicado, el sistema incrementa su contador de uso.
 6. Envía la solicitud. El ticket queda registrado con un código `TCK-AAAA-NNNN`.
 7. Selecciónalo en la lista para revisar estado, prioridad, plazo de atención, respuestas y solución aplicada.
 8. Responde en la conversación para aportar información adicional. Las respuestas del usuario son públicas para el solicitante y soporte.
-9. Si el ticket está resuelto o cerrado y el problema vuelve a presentarse, usa **Reabrir ticket**. La reapertura queda registrada en el historial.
+9. Si el ticket está **resuelto** y el problema continúa, usa **Reabrir ticket**; queda registrado en el historial. Si el ticket ya está **cerrado**, no se puede reabrir desde la cuenta del bailarín: crea una nueva solicitud con el botón **Crear ticket**.
 
 Un usuario solo puede consultar y responder sus propios tickets. Las notas internas del equipo de soporte no se muestran en este portal.
 
@@ -63,7 +63,7 @@ Un administrador puede corregir impacto o urgencia; al hacerlo, se recalculan pr
 4. Cambia el estado según el avance, asigna un agente administrativo y, si corresponde, ajusta impacto y urgencia.
 5. Responde al solicitante o activa **Nota privada para soporte** para registrar información interna. Las notas privadas solo se incluyen en la vista administrativa.
 6. Para resolver, escribe la solución aplicada y pulsa **Resolver**.
-7. Si la atención terminó, cambia el estado de **Resuelto** a **Cerrado**. Si requiere más trabajo, puede reabrirse.
+7. Si la atención terminó, cambia el estado de **Resuelto** a **Cerrado**. El solicitante ya no puede reabrir ese ticket; si el cierre fue accidental, un administrador puede reabrirlo desde la gestión del ticket.
 8. Vincula un problema conocido cuando el incidente se relaciona con una causa raíz registrada.
 
 Las transiciones no válidas son rechazadas por el backend. El recorrido normal es:
