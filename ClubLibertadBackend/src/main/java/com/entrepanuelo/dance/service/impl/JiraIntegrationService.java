@@ -1,5 +1,6 @@
 package com.entrepanuelo.dance.service.impl;
 
+import com.entrepanuelo.dance.config.DiagnosticLogUtils;
 import com.entrepanuelo.dance.entity.helpdesk.HelpDeskTicket;
 import com.entrepanuelo.dance.exception.BusinessException;
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -25,6 +26,7 @@ import java.time.Duration;
 import java.util.Base64;
 import java.util.HexFormat;
 import java.util.Optional;
+import java.util.StringJoiner;
 
 @Service
 @Slf4j
@@ -106,9 +108,10 @@ public class JiraIntegrationService {
             throw new BusinessException("No se pudo conectar con Jira para crear el issue");
         }
         if (response.statusCode() != 201) {
-            log.warn("Jira issue creation failed with HTTP status {}", response.statusCode());
+            log.warn("Jira issue creation failed status={} validationErrors={}",
+                    response.statusCode(), extraerErroresJira(response.body()));
             throw new BusinessException(
-                    "Jira rechazó la creación del issue. Revisa la configuración y permisos de la integración.");
+                    mensajeErrorJira(response.statusCode()));
         }
         JsonNode responseJson;
         try {
@@ -123,6 +126,44 @@ public class JiraIntegrationService {
             throw new BusinessException("Jira creó una respuesta incompleta; no se pudo enlazar el issue");
         }
         return new JiraIssueReference(issueKey, baseUrl + "/browse/" + issueKey);
+    }
+
+    private String extraerErroresJira(String responseBody) {
+        try {
+            JsonNode root = objectMapper.readTree(responseBody);
+            StringJoiner details = new StringJoiner("; ");
+            JsonNode messages = root.path("errorMessages");
+            if (messages.isArray()) {
+                messages.forEach(message -> {
+                    if (message.isTextual() && !message.asText().isBlank()) {
+                        details.add(message.asText());
+                    }
+                });
+            }
+            JsonNode errors = root.path("errors");
+            if (errors.isObject()) {
+                errors.fields().forEachRemaining(entry ->
+                        details.add(entry.getKey() + ": " + entry.getValue().asText(
+                                entry.getValue().toString())));
+            }
+            String value = details.toString();
+            return value.isBlank()
+                    ? "Jira no proporcionó detalles de validación"
+                    : DiagnosticLogUtils.sanitize(value);
+        } catch (IOException exception) {
+            return "Jira devolvió un error sin detalles JSON legibles";
+        }
+    }
+
+    private String mensajeErrorJira(int statusCode) {
+        return switch (statusCode) {
+            case 400 -> "Jira rechazó los campos del issue. Revisa los logs del backend para ver el detalle de validación.";
+            case 401 -> "Jira rechazó la autenticación. Verifica el correo y el API token configurados.";
+            case 403 -> "La cuenta configurada no tiene permiso para crear issues en el proyecto Jira.";
+            case 404 -> "Jira no encontró el sitio, el endpoint o el proyecto configurado.";
+            default -> "Jira rechazó la creación del issue (HTTP " + statusCode
+                    + "). Revisa los logs del backend para ver el detalle.";
+        };
     }
 
     public boolean firmaWebhookValida(byte[] payload, String signature) {
