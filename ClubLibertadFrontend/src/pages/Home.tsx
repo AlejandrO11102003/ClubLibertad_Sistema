@@ -164,14 +164,15 @@ export default function Home() {
                 <Link className="btn" to={autenticado ? (esAdmin ? "/admin" : "/panel") : "/registro"}>
                   {autenticado ? "Ir a mi panel" : "Crear mi cuenta"}
                 </Link>
-                {autenticado && (
-                  <Link className="btn ghost" to={helpDeskUrl}>
-                    <LifeBuoy size={16} /> {esAdmin ? "Abrir Help Desk" : "Centro de ayuda"}
-                  </Link>
-                )}
+                
                 <a className="btn ghost" href="#concursos">
                   Ver concursos abiertos
                 </a>
+                {autenticado && (
+                  <Link className="btn ghost" to={helpDeskUrl}>
+                     {esAdmin ? "Abrir Help Desk" : "Centro de ayuda"}
+                  </Link>
+                )}
               </div>
               <p className="hero-note">
                 Te registras con tu DNI, año de nacimiento y una contraseña. Tu DNI nunca

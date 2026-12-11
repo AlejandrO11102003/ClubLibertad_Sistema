@@ -175,11 +175,17 @@ export default function PerfilPublico() {
           </div>
         ) : (
           <>
-            <section className="overflow-hidden rounded-card border border-line bg-surface shadow-sm2">
+            <section className="relative overflow-hidden rounded-card border border-line bg-surface shadow-sm2">
               <div className="h-28 bg-[linear-gradient(135deg,#A3152E,#5E0C1B)]" />
 
+              <span className="absolute right-5 top-4 inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/15 px-3 py-1.5 text-[12px] font-semibold text-white backdrop-blur-sm">
+                <Heart size={14} className="fill-white text-white" />
+                <strong>{perfil.totalAdmiradores}</strong>
+                <span className="font-medium text-white/90">admiradores</span>
+              </span>
+
               <div className="px-5 pb-5 sm:px-7">
-                <div className="-mt-12 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+                <div className="-mt-12 mb-4 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
                   <div className="flex items-end gap-4">
                     {perfil.fotografiaUrl ? (
                       <img
@@ -193,7 +199,7 @@ export default function PerfilPublico() {
                       </div>
                     )}
 
-                    <div className="pb-1">
+                    <div className="translate-y-2 pb-1 sm:translate-y-6">
                       <h1 className="font-display text-[28px] font-bold leading-tight text-ink">
                         {perfil.nombre} {perfil.apellido}
                       </h1>
@@ -243,10 +249,6 @@ export default function PerfilPublico() {
                         Academia: <strong className="text-ink">{perfil.academiaActual}</strong>
                       </span>
                     )}
-                    <p className="mt-4 flex items-center gap-1.5 text-sm text-ink-muted">
-                      <Heart size={15} className="text-primary" />
-                      <strong className="text-ink">{perfil.totalAdmiradores}</strong> admiradores
-                    </p>
                     {perfil.anioInicio && (
                       <span>
                         Bailarín desde: <strong className="text-ink">{perfil.anioInicio}</strong>
