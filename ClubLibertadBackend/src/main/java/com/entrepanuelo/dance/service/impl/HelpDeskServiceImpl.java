@@ -14,6 +14,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,6 +27,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import jakarta.persistence.criteria.Predicate;
+import java.util.ArrayList;
 
 @Service
 @RequiredArgsConstructor
@@ -180,9 +183,30 @@ public class HelpDeskServiceImpl implements HelpDeskService {
         int paginaSegura = Math.max(0, pagina);
         int tamanioSeguro = Math.max(1, Math.min(100, tamanio));
 
-        return ticketRepository.buscarAdmin(
-                        estadoNormalizado, tipoNormalizado, categoriaNormalizada,
-                        prioridadNormalizada, textoNormalizado,
+        Specification<HelpDeskTicket> specification = (root, query, builder) -> {
+            List<Predicate> predicates = new ArrayList<>();
+            if (estadoNormalizado != null) {
+                predicates.add(builder.equal(root.get("estado"), estadoNormalizado));
+            }
+            if (tipoNormalizado != null) {
+                predicates.add(builder.equal(root.get("tipo"), tipoNormalizado));
+            }
+            if (categoriaNormalizada != null) {
+                predicates.add(builder.equal(root.get("categoria"), categoriaNormalizada));
+            }
+            if (prioridadNormalizada != null) {
+                predicates.add(builder.equal(root.get("prioridad"), prioridadNormalizada));
+            }
+            if (textoNormalizado != null) {
+                String patron = "%" + textoNormalizado.toLowerCase(Locale.ROOT) + "%";
+                predicates.add(builder.or(
+                        builder.like(builder.lower(root.get("codigo")), patron),
+                        builder.like(builder.lower(root.get("titulo")), patron),
+                        builder.like(builder.lower(root.get("descripcion")), patron)));
+            }
+            return builder.and(predicates.toArray(Predicate[]::new));
+        };
+        return ticketRepository.findAll(specification,
                         PageRequest.of(paginaSegura, tamanioSeguro,
                                 Sort.by(Sort.Direction.DESC, "fechaCreacion")))
                 .getContent().stream().map(this::respuestaTicket).toList();
@@ -297,7 +321,7 @@ public class HelpDeskServiceImpl implements HelpDeskService {
         return new HelpDeskDashboardResponse(
                 ticketRepository.countByEstadoIn(ESTADOS_ABIERTOS),
                 ticketRepository.countByPrioridadInAndFechaCierreIsNull(List.of("CRITICA", "ALTA")),
-                ticketRepository.countFueraSla(ahoraUtc()),
+                ticketRepository.countByFechaCierreIsNullAndFechaLimiteSlaBefore(ahoraUtc()),
                 eventoRepository.countByProcesadoFalse(),
                 problemaRepository.countByEstadoIn(List.of("ABIERTO", "EN_ANALISIS", "ERROR_CONOCIDO")),
                 articuloRepository.countByPublicadoTrue());
@@ -396,9 +420,26 @@ public class HelpDeskServiceImpl implements HelpDeskService {
     @Transactional(readOnly = true)
     public List<HelpDeskArticuloResponse> listarArticulos(
             Boolean publicado, String categoria, String texto) {
-        return articuloRepository.buscar(
-                        publicado, limpiar(textoVacioANull(categoria)),
-                        limpiar(textoVacioANull(texto)))
+        String categoriaNormalizada = limpiar(textoVacioANull(categoria));
+        String textoNormalizado = limpiar(textoVacioANull(texto));
+        Specification<HelpDeskArticulo> specification = (root, query, builder) -> {
+            List<Predicate> predicates = new ArrayList<>();
+            if (publicado != null) {
+                predicates.add(builder.equal(root.get("publicado"), publicado));
+            }
+            if (categoriaNormalizada != null) {
+                predicates.add(builder.equal(root.get("categoria"), categoriaNormalizada));
+            }
+            if (textoNormalizado != null) {
+                String patron = "%" + textoNormalizado.toLowerCase(Locale.ROOT) + "%";
+                predicates.add(builder.or(
+                        builder.like(builder.lower(root.get("titulo")), patron),
+                        builder.like(builder.lower(root.get("sintomas")), patron),
+                        builder.like(builder.lower(root.get("solucionPasoAPaso")), patron)));
+            }
+            return builder.and(predicates.toArray(Predicate[]::new));
+        };
+        return articuloRepository.findAll(specification, Sort.by(Sort.Direction.DESC, "updatedAt"))
                 .stream().map(this::respuestaArticulo).toList();
     }
 
